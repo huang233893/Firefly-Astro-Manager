@@ -1,6 +1,6 @@
 {
   "name": "firefly-astro-manager",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Firefly Astro 博客本地运维面板",
   "author": "Supermini233",
@@ -12,7 +12,8 @@
     "desktop": "electron .",
     "dist": "electron-builder --win --publish never",
     "release": "node scripts/release.mjs",
-    "upload": "node scripts/publish.mjs"
+    "upload": "node scripts/publish.mjs",
+    "ver": "node scripts/version.mjs"
   },
   "engines": {
     "node": ">=20"

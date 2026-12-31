@@ -426,10 +426,12 @@ export function updateCard(ctx) {
   };
 
   form.appendChild(
+    el("label", { class: "chk-row" }, autoCheckInput, "自动检查更新（启动 15 秒后检查一次）"),
+  );
+  form.appendChild(
     el(
       "div",
-      { class: "row wrap", style: { gap: "10px" } },
-      el("label", { class: "chk-row" }, autoCheckInput, "自动检查更新（启动 15 秒后检查一次）"),
+      { class: "form-row" },
       field("检查频率", intervalSelect),
       field("更新通道", channelSelect),
     ),

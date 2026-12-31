@@ -10,10 +10,10 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { bumpVersion, readVersion, writeVersion } from "./version.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
-const pkgFile = path.join(ROOT, "package.json");
 const builderFile = path.join(ROOT, "electron-builder.yml");
 const releaseDir = path.join(ROOT, "release");
 
@@ -25,29 +25,6 @@ const getOption = (name, fallback = "") => {
   if (index === -1 || index + 1 >= args.length) return fallback;
   return args[index + 1];
 };
-
-function bumpVersion(current, spec) {
-  if (!spec) throw new Error("请提供版本号（如 1.2.0）或升级类型（patch / minor / major）");
-  if (["patch", "minor", "major"].includes(spec)) {
-    const parts = current.split(".").map(Number);
-    while (parts.length < 3) parts.push(0);
-    if (spec === "patch") parts[2] += 1;
-    if (spec === "minor") {
-      parts[1] += 1;
-      parts[2] = 0;
-    }
-    if (spec === "major") {
-      parts[0] += 1;
-      parts[1] = 0;
-      parts[2] = 0;
-    }
-    return parts.join(".");
-  }
-  if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(spec)) {
-    throw new Error(`版本号格式不正确：${spec}（应类似 1.2.0 或 1.2.0-beta.1）`);
-  }
-  return spec;
-}
 
 function readPublishConfig() {
   const text = fs.readFileSync(builderFile, "utf8");
@@ -118,8 +95,7 @@ async function uploadAsset(uploadUrl, filePath, name) {
 
 async function main() {
   const { owner, repo } = readPublishConfig();
-  const pkg = JSON.parse(fs.readFileSync(pkgFile, "utf8"));
-  const originalVersion = pkg.version;
+  const originalVersion = readVersion();
   const spec = positionals[0] || getOption("version", "");
   const version = bumpVersion(originalVersion, spec);
   const tag = `v${version}`;
@@ -139,9 +115,8 @@ async function main() {
     throw new Error("缺少 GH_TOKEN / GITHUB_TOKEN 环境变量，无法上传到 GitHub Release（可先加 --dry-run 只构建）");
   }
 
-  // 1) 写入新版本号（electron-builder 从 package.json 读取版本）
-  pkg.version = version;
-  fs.writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`, "utf8");
+  // 1) 写入新版本号（统一由 scripts/version.mjs 同步 package.json 与 package-lock.json）
+  writeVersion(version);
 
   try {
     // 2) 构建
@@ -185,9 +160,8 @@ async function main() {
     console.log(`\n更新说明：\n${notes}\n`);
 
     if (dryRun) {
-      console.log("== --dry-run：不上传，恢复 package.json 版本号 ==");
-      pkg.version = originalVersion;
-      fs.writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`, "utf8");
+      console.log("== --dry-run：不上传，恢复版本号 ==");
+      writeVersion(originalVersion);
       return;
     }
 
@@ -236,9 +210,8 @@ async function main() {
     console.log(`\n发布完成：${release.html_url}`);
     console.log(`更新源：${owner}/${repo}，标签 ${tag}`);
   } catch (error) {
-    // 构建/上传失败时恢复 package.json 版本号，避免版本号与产物不一致
-    pkg.version = originalVersion;
-    fs.writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`, "utf8");
+    // 构建/上传失败时恢复版本号（package.json 与 package-lock.json 一起恢复），避免版本号与产物不一致
+    writeVersion(originalVersion);
     throw error;
   }
 }

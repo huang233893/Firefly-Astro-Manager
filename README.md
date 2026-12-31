@@ -257,6 +257,28 @@ npm run release -- patch --dry-run                        # 只构建并打印�
 > 更新说明中的 `[重要]` / `[强制更新]` / `[mandatory]` 会触发强制更新标记。
 > 发布失败时脚本会自动恢复 `package.json` 的版本号；重复发布同一版本会复用已有 Release 并覆盖同名资源。
 
+### 版本号管理（统一入口）
+
+版本号**唯一来源**是 `package.json` 的 `version` 字段，其它位置全部自动读取，无需手改：
+
+- Electron 主进程 `app.getVersion()`（关于菜单、软件更新里的当前版本）
+- 网页版 `GET /api/app/version`
+- 打包产物名 `Firefly-Astro-Manager-<版本>-setup.exe` / `-portable.exe` 与 `latest.yml`
+- 发布脚本 `scripts/release.mjs`（自动计算并写回版本号）
+
+推荐用版本管理脚本修改（会同时同步 `package.json` 与 `package-lock.json`）：
+
+```powershell
+npm run ver                 # 查看当前版本
+npm run ver -- patch        # 1.0.0 → 1.0.1
+npm run ver -- minor        # 1.0.0 → 1.1.0
+npm run ver -- major        # 1.0.0 → 2.0.0
+npm run ver -- set 1.1.0    # 指定版本号
+npm run ver -- check        # 校验 package.json 与 package-lock.json 是否一致
+```
+
+`npm run release` / `npm run upload -- release` 会自动调用同一套版本逻辑（`scripts/version.mjs`），发布失败时同时恢复两个文件的版本号。
+
 ### 打包配置要点（`electron-builder.yml`）
 
 - `asar: false`：不打包成 asar，服务端 ESM 模块、静态资源与子进程调用在解包目录下最稳定
@@ -299,6 +321,7 @@ Astro-Ai-Manager/
 │  ├─ make-icons.mjs        # 纯 Node 生成 build/icon.ico、build/icon.png、public/icon.png
 │  ├─ publish.mjs           # 上传助手：校验目标仓库 → 提交推送源码 / 发布 Release（防止误上传到博客仓库）
 │  ├─ release.mjs           # 发布新版本：升级版本号 → 打包 → 生成 SHA256SUMS → 上传 GitHub Release
+│  ├─ version.mjs           # 版本号统一管理：package.json 唯一来源，同步 package-lock.json
 │  └─ selftest.mjs          # 接口回归自测脚本（48 项）
 ├─ build/                   # 打包资源（icon.ico / icon.png）
 ├─ electron-builder.yml     # 打包配置（NSIS + portable + GitHub publish）

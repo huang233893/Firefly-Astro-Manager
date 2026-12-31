@@ -18,6 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
+import { readVersion } from "./version.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -371,6 +372,8 @@ async function uploadRelease({ releaseArgs = [], yes = false, dryRun = false } =
 
 async function interactiveMenu() {
   printBanner();
+  console.log(`当前版本：v${readVersion()}（可用 npm run ver 查看/修改）`);
+  console.log("");
   console.log("请选择要执行的操作：");
   console.log("  1. 上传源码仓库（git 提交并推送到 GitHub 软件仓库）");
   console.log("  2. 发布 Release（打包并上传安装包到 GitHub Release）");
@@ -418,6 +421,7 @@ function printHelp() {
   console.log(`  - 上传目标固定为软件仓库 ${EXPECTED_FULL}，不会操作任何博客项目仓库`);
   console.log("  - Release 的 GitHub Token 可用环境变量 GH_TOKEN / GITHUB_TOKEN、.trae/gh-token.txt 或交互输入提供");
   console.log("  - 上传前会校验 package.json、origin 远端与暂存文件，发现异常立即终止");
+  console.log("  - 版本号统一用 npm run ver 管理（唯一来源 package.json，自动同步 package-lock.json）");
 }
 
 async function main() {
