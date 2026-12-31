@@ -1,4 +1,5 @@
 import express from "express";
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,8 @@ import {
   setDataDir,
 } from "./settings.js";
 import { authState, checkSessionIdle, clearSessionCookie, dropSession, touchSession } from "./lib/auth.js";
+import { localeMiddleware, t } from "./lib/i18n.js";
+import { listThemes, resolveThemeAsset } from "./lib/themes.js";
 import apiRouter from "./routes/api.js";
 
 /** 无需登录即可访问的接口（登录状态查询、登录、健康检查） */
@@ -21,11 +24,63 @@ const AUTH_OPEN_PATHS = [/^\/api\/health$/, /^\/api\/auth\/(status|login)$/];
 const NO_BLOG_OPEN_PATHS = [
   ...AUTH_OPEN_PATHS,
   /^\/api\/settings$/,
+  /^\/api\/appearance$/,
+  /^\/api\/themes(\/.*)?$/,
   /^\/api\/discover(\/.*)?$/,
   /^\/api\/network$/,
   /^\/api\/qrcode$/,
   /^\/api\/auth\/.*$/,
 ];
+
+/** 登录前即可读取的外观信息（不包含敏感数据） */
+const PUBLIC_GET_PATHS = [/^\/api\/appearance$/, /^\/api\/themes$/];
+
+const INDEX_FILE = path.join(APP_ROOT, "public", "index.html");
+
+/** 根据当前外观设置生成首屏主题 <link> 与 theme-color，避免刷新时主题闪烁 */
+function buildThemeLinks() {
+  const appearance = getSettings().appearance || {};
+  const themes = listThemes();
+  const byId = new Map(themes.map((item) => [item.id, item]));
+  const safe = (id, fallback) => byId.get(id) || byId.get(fallback) || themes[0] || null;
+  if (appearance.mode === "system") {
+    const dark = safe(appearance.systemDarkTheme, "dark");
+    const light = safe(appearance.systemLightTheme, "light") || dark;
+    const darkId = dark?.id || "dark";
+    const lightId = light?.id || darkId;
+    const links =
+      `<link rel="stylesheet" data-aam-theme="${darkId}" href="/theme-assets/${darkId}/theme.css" media="(prefers-color-scheme: dark)">` +
+      `<link rel="stylesheet" data-aam-theme="${lightId}" href="/theme-assets/${lightId}/theme.css" media="(prefers-color-scheme: light)">`;
+    const darkBg = dark?.preview?.bg || "#0a0c11";
+    const lightBg = light?.preview?.bg || darkBg;
+    const metas =
+      `<meta name="theme-color" content="${darkBg}" media="(prefers-color-scheme: dark)">` +
+      `<meta name="theme-color" content="${lightBg}" media="(prefers-color-scheme: light)">`;
+    return { links, metas };
+  }
+  const theme = safe(appearance.theme, "dark");
+  const id = theme?.id || "dark";
+  return {
+    links: `<link rel="stylesheet" data-aam-theme="${id}" href="/theme-assets/${id}/theme.css">`,
+    metas: `<meta name="theme-color" content="${theme?.preview?.bg || "#0a0c11"}">`,
+  };
+}
+
+function sendIndexHtml(res) {
+  try {
+    let html = fs.readFileSync(INDEX_FILE, "utf8");
+    const themeHead = buildThemeLinks();
+    html = html.replace("<!-- THEME_LINKS -->", themeHead.links);
+    html = html.replace(/<meta name="theme-color" content="[^"]*"\s*\/?>/, themeHead.metas);
+    const lang = getSettings().appearance?.language;
+    if (lang && ["zh-CN", "zh-TW", "en-US"].includes(lang)) {
+      html = html.replace(/<html lang="[^"]*">/, `<html lang="${lang}">`);
+    }
+    res.type("html").send(html);
+  } catch (error) {
+    res.status(500).type("text/plain").send(error.message);
+  }
+}
 
 export function createApp() {
   const app = express();
@@ -36,18 +91,30 @@ export function createApp() {
     res.setHeader("Cache-Control", "no-store");
     next();
   });
+  app.use(localeMiddleware);
+
+  // 主题静态资源（theme.css 与 assets/），无需登录即可读取，保证登录页也能正常套用主题
+  app.get("/theme-assets/:id/*", (req, res) => {
+    const abs = resolveThemeAsset(req.params.id, req.params[0]);
+    if (!abs) {
+      res.status(404).type("text/plain").send("Theme asset not found");
+      return;
+    }
+    res.sendFile(abs);
+  });
 
   // 远程访问认证：本机回环免登录，其他来源必须携带有效会话；只读模式下禁止远程写操作
   app.use("/api", (req, res, next) => {
     const full = `/api${req.path}`;
-    if (AUTH_OPEN_PATHS.some((re) => re.test(full))) {
+    const publicGet = req.method === "GET" && PUBLIC_GET_PATHS.some((re) => re.test(full));
+    if (AUTH_OPEN_PATHS.some((re) => re.test(full)) || publicGet) {
       next();
       return;
     }
     const state = authState(req);
     if (!state.authenticated) {
       res.status(401).json({
-        error: "需要登录后才能访问",
+        error: t("server.auth.unauthorized"),
         code: "UNAUTHORIZED",
       });
       return;
@@ -59,7 +126,7 @@ export function createApp() {
         dropSession(state.session.sid);
         clearSessionCookie(res);
         res.status(401).json({
-          error: "长时间未操作，已自动退出登录，请重新登录",
+          error: t("server.auth.sessionIdle"),
           code: "SESSION_IDLE",
         });
         return;
@@ -68,9 +135,11 @@ export function createApp() {
     }
     const web = getSettings().web || {};
     const isWrite = !["GET", "HEAD", "OPTIONS"].includes(req.method);
-    if (web.readOnly && !state.loopback && isWrite) {
+    // 外观偏好只影响当前设备的显示，不属于博客内容修改，只读远程也允许保存
+    const appearanceWrite = req.method === "PUT" && full === "/api/appearance";
+    if (web.readOnly && !state.loopback && isWrite && !appearanceWrite) {
       res.status(403).json({
-        error: "已开启只读模式，远程访问禁止修改内容",
+        error: t("server.auth.readOnly"),
         code: "READ_ONLY",
       });
       return;
@@ -87,7 +156,7 @@ export function createApp() {
     }
     if (!getBlogRoot()) {
       res.status(400).json({
-        error: "尚未选择博客目录，请先完成首次引导",
+        error: t("server.common.noBlog"),
         code: "NO_BLOG",
       });
       return;
@@ -96,13 +165,13 @@ export function createApp() {
   });
 
   app.use("/api", apiRouter);
-  app.use(express.static(path.join(APP_ROOT, "public"), { index: "index.html" }));
+  app.use(express.static(path.join(APP_ROOT, "public"), { index: false }));
   app.use((req, res) => {
     if (req.path.startsWith("/api/")) {
-      res.status(404).json({ error: `接口不存在：${req.path}` });
+      res.status(404).json({ error: t("server.common.apiNotFound", { path: req.path }) });
       return;
     }
-    res.sendFile(path.join(APP_ROOT, "public", "index.html"));
+    sendIndexHtml(res);
   });
 
   app.use((error, req, res, next) => {
@@ -113,7 +182,7 @@ export function createApp() {
     const status = error.status || 500;
     if (status >= 500) console.error("[API ERROR]", error);
     res.status(status).json({
-      error: error.message || "服务器内部错误",
+      error: error.message || t("server.common.internalError"),
       detail: error.detail || null,
       // hint 可能挂在 error 上，也可能放在 detail.hint 里
       hint: error.hint || error.detail?.hint || null,

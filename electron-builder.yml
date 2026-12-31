@@ -10,6 +10,7 @@ files:
   - electron/**/*
   - server/**/*
   - public/**/*
+  - themes/**/*
   - package.json
   - "!data/**"
   - "!scripts/**"

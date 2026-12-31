@@ -4,8 +4,11 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const BASE = process.env.BASE || "http://127.0.0.1:4322/api";
+const ORIGIN = BASE.replace(/\/api\/?$/, "");
+const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BLOG = "D:\\Astroblogtest";
 const TMP_GIT = "D:\\Astro-Ai-Manager\\.trae\\tmpgit";
 
@@ -215,6 +218,67 @@ await section("Git 空仓库分支回退（修复 #7）", async () => {
   check("切回 D:\\Astroblogtest", back.status === 200 && back.data?.blogRoot === BLOG);
   const recent = back.data?.recentBlogs || [];
   check("最近博客已清理临时目录", !recent.some((dir) => dir.includes("tmpgit")), JSON.stringify(recent));
+});
+
+await section("多语言与自定义主题", async () => {
+  const localesDir = path.join(PROJECT_ROOT, "public", "locales");
+  const codes = ["zh-CN", "zh-TW", "en-US"];
+  const catalogs = {};
+  for (const code of codes) {
+    const file = path.join(localesDir, `${code}.json`);
+    check(`语言包存在：${code}`, fs.existsSync(file));
+    catalogs[code] = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+  }
+  const baseKeys = Object.keys(catalogs["zh-CN"]).sort();
+  check("语言包 key 数量一致", baseKeys.length > 0 && codes.every((code) => Object.keys(catalogs[code]).length === baseKeys.length), `${baseKeys.length}`);
+  const sameKeys = codes.every((code) => JSON.stringify(Object.keys(catalogs[code]).sort()) === JSON.stringify(baseKeys));
+  check("三份语言包 key 完全对齐", sameKeys);
+
+  const appearance0 = await call("/appearance");
+  check("GET /appearance", appearance0.status === 200 && appearance0.data?.theme === "dark" && appearance0.data?.mode === "manual", JSON.stringify(appearance0.data));
+  const originalAppearance = appearance0.data;
+
+  const themes = await call("/themes");
+  const ids = (themes.data?.themes || []).map((item) => item.id);
+  check("官方主题 dark / light 存在", ids.includes("dark") && ids.includes("light"), ids.join(","));
+  const cssRes = await fetch(`${ORIGIN}/theme-assets/dark/theme.css`);
+  const cssText = await cssRes.text();
+  check("主题样式可公开访问", cssRes.status === 200 && cssText.includes("--accent"));
+
+  const htmlRes = await fetch(`${ORIGIN}/`);
+  const htmlText = await htmlRes.text();
+  check("首页注入首屏主题样式", htmlText.includes("/theme-assets/dark/theme.css"));
+
+  const invalidLang = await call("/appearance", { method: "PUT", body: { language: "xx-YY" } });
+  check("拒绝不支持的语言", invalidLang.status === 400, String(invalidLang.status));
+  const invalidTheme = await call("/appearance", { method: "PUT", body: { theme: "no-such-theme" } });
+  check("拒绝不存在的主题", invalidTheme.status === 400, String(invalidTheme.status));
+
+  const systemMode = await call("/appearance", { method: "PUT", body: { mode: "system" } });
+  check("可切换为跟随系统", systemMode.status === 200 && systemMode.data?.mode === "system");
+  const systemHtml = await (await fetch(`${ORIGIN}/`)).text();
+  check("跟随系统注入双主题媒体查询", systemHtml.includes("prefers-color-scheme: dark") && systemHtml.includes("prefers-color-scheme: light"));
+
+  const duplicated = await call("/themes/duplicate", { method: "POST", body: { from: "light", id: "selftest-theme", name: "Selftest Theme" } });
+  check("复制官方主题为自定义", duplicated.status === 201 && duplicated.data?.id === "selftest-theme", JSON.stringify(duplicated.data).slice(0, 120));
+  check("自定义主题样式可访问", (await fetch(`${ORIGIN}/theme-assets/selftest-theme/theme.css`)).status === 200);
+  const removeBuiltin = await call("/themes/dark", { method: "DELETE" });
+  check("官方主题不可删除", removeBuiltin.status === 400, String(removeBuiltin.status));
+  const removed = await call("/themes/selftest-theme", { method: "DELETE" });
+  check("删除自定义主题", removed.status === 200);
+  check("删除后主题资源失效", (await fetch(`${ORIGIN}/theme-assets/selftest-theme/theme.css`)).status === 404);
+
+  const restore = await call("/appearance", { method: "PUT", body: originalAppearance });
+  check("恢复原始外观设置", restore.status === 200 && restore.data?.mode === originalAppearance.mode && restore.data?.theme === originalAppearance.theme);
+
+  const notFoundEn = await fetch(`${ORIGIN}/api/__no_such_api__`, { headers: { "X-AAM-Lang": "en-US" } });
+  const notFoundEnBody = await notFoundEn.json();
+  check("接口错误按请求语言本地化（en-US）", notFoundEn.status === 404 && /not found/i.test(notFoundEnBody.error || ""), notFoundEnBody.error);
+  const configsZh = await (await fetch(`${ORIGIN}/api/configs`, { headers: { "X-AAM-Lang": "zh-CN" } })).json();
+  const configsEn = await (await fetch(`${ORIGIN}/api/configs`, { headers: { "X-AAM-Lang": "en-US" } })).json();
+  const firstZh = configsZh.modules?.[0];
+  const firstEn = configsEn.modules?.[0];
+  check("配置中心字段标签跟随请求语言", firstZh && firstEn && firstZh.label !== firstEn.label, `${firstZh?.label} / ${firstEn?.label}`);
 });
 
 await section("博客保持原样", async () => {

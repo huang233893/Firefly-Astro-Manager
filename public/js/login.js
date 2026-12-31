@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { el, clear, toast } from "./ui.js";
+import { t } from "./i18n.js";
 
 /** 远程访问登录页（未登录或会话失效时显示） */
 export function showLogin({ message } = {}) {
@@ -12,10 +13,10 @@ export function showLogin({ message } = {}) {
   const passwordInput = el("input", {
     type: "password",
     class: "login-input",
-    placeholder: "访问密码",
+    placeholder: t("login.password"),
     autocomplete: "current-password",
   });
-  const submitButton = el("button", { type: "submit", class: "btn primary login-submit" }, "登录");
+  const submitButton = el("button", { type: "submit", class: "btn primary login-submit" }, t("login.signIn"));
   const errorBox = el("div", { class: "login-error" }, message || "");
   let state = { hasPassword: true, readOnly: false, enabled: true };
 
@@ -27,14 +28,14 @@ export function showLogin({ message } = {}) {
         event.preventDefault();
         const password = passwordInput.value;
         if (!password) {
-          errorBox.textContent = "请输入访问密码";
+          errorBox.textContent = t("login.passwordRequired");
           return;
         }
         submitButton.disabled = true;
         errorBox.textContent = "";
         try {
           await api("/auth/login", { method: "POST", body: { password } });
-          toast("登录成功", "success", 1200);
+          toast(t("login.success"), "success", 1200);
           location.reload();
         } catch (error) {
           errorBox.textContent = error.message;
@@ -43,7 +44,7 @@ export function showLogin({ message } = {}) {
         }
       },
     },
-    el("label", { class: "login-label" }, "访问密码"),
+    el("label", { class: "login-label" }, t("login.password")),
     passwordInput,
     errorBox,
     submitButton,
@@ -57,7 +58,7 @@ export function showLogin({ message } = {}) {
         el(
           "div",
           { class: "hint-box", style: { marginTop: "12px" } },
-          "这台电脑尚未设置访问密码。请先在运行软件的电脑上打开「设置 → Web 远程访问」设置密码，然后再回来登录。",
+          t("login.noPasswordHint"),
         ),
       );
     } else if (state.readOnly) {
@@ -65,7 +66,7 @@ export function showLogin({ message } = {}) {
         el(
           "div",
           { class: "hint-box", style: { marginTop: "12px" } },
-          "当前已开启只读模式：登录后只能查看，不能修改或推送内容。",
+          t("login.readOnlyHint"),
         ),
       );
     }
@@ -83,7 +84,7 @@ export function showLogin({ message } = {}) {
           "div",
           {},
           el("h1", {}, "Firefly Astro Manager"),
-          el("p", { class: "muted" }, "远程访问需要登录"),
+          el("p", { class: "muted" }, t("login.subtitle")),
         ),
       ),
       form,

@@ -1,9 +1,10 @@
 import { api } from "../api.js";
+import { t } from "../i18n.js";
 import { el, clear, toast, field, loadingState, modal, copyText, badge } from "../ui.js";
 import { updateCard, webUpdateCard } from "../update-ui.js";
 
 export async function mount(view, ctx) {
-  const body = el("div", {}, loadingState("读取设置…"));
+  const body = el("div", {}, loadingState(t("settings.loadingSettings")));
   view.appendChild(body);
   const settings = await api("/settings");
   clear(body);
@@ -34,30 +35,37 @@ export async function mount(view, ctx) {
       el(
         "option",
         { value: String(value), selected: value === idleCurrent },
-        value === 0 ? "关闭（不限制）" : value < 60 ? `${value} 分钟` : `${value / 60} 小时`,
+        value === 0
+          ? t("settings.idleOptionOff")
+          : value < 60
+            ? t("settings.idleOptionMinutes", { count: value })
+            : t("settings.idleOptionHours", { count: value / 60 }),
       ),
     ),
-    el("option", { value: "custom", selected: idleCurrent > 0 && !idleOptions.includes(idleCurrent) }, "自定义…"),
+    el("option", { value: "custom", selected: idleCurrent > 0 && !idleOptions.includes(idleCurrent) }, t("settings.idleCustomOption")),
   );
   const webIdleCustomInput = el("input", {
     type: "number",
     min: "1",
     max: "1440",
     value: idleCurrent > 0 && !idleOptions.includes(idleCurrent) ? idleCurrent : "",
-    placeholder: "自定义分钟数",
+    placeholder: t("settings.idleCustomLabel"),
   });
-  const idleCustomField = field("自定义分钟数", webIdleCustomInput, {
-    hint: "1–1440 分钟，留空按 30 分钟保存",
+  const idleCustomField = field(t("settings.idleCustomLabel"), webIdleCustomInput, {
+    hint: t("settings.idleCustomHint"),
   });
   idleCustomField.style.display =
     idleCurrent > 0 && !idleOptions.includes(idleCurrent) ? "" : "none";
   webIdleInput.addEventListener("change", () => {
     idleCustomField.style.display = webIdleInput.value === "custom" ? "" : "none";
   });
-  const currentPasswordInput = el("input", { type: "password", placeholder: web.hasPassword ? "当前密码" : "尚未设置" });
-  const newPasswordInput = el("input", { type: "password", placeholder: "至少 8 位" });
-  const confirmPasswordInput = el("input", { type: "password", placeholder: "再次输入新密码" });
-  const netBox = el("div", { class: "col", style: { gap: "10px" } }, loadingState("读取网络地址…"));
+  const currentPasswordInput = el("input", {
+    type: "password",
+    placeholder: web.hasPassword ? t("settings.currentPassword") : t("settings.notSet"),
+  });
+  const newPasswordInput = el("input", { type: "password", placeholder: t("settings.passwordMinHint") });
+  const confirmPasswordInput = el("input", { type: "password", placeholder: t("settings.confirmPasswordPlaceholder") });
+  const netBox = el("div", { class: "col", style: { gap: "10px" } }, loadingState(t("settings.loadingNetwork")));
 
   const collectWeb = () => ({
     enabled: webEnabledInput.checked,
@@ -90,7 +98,7 @@ export async function mount(view, ctx) {
           web: collectWeb(),
         },
       });
-      toast("设置已保存", "success");
+      toast(t("settings.saved"), "success");
       if (restart && window.desktop?.restart) {
         await window.desktop.restart();
         return;
@@ -107,11 +115,11 @@ export async function mount(view, ctx) {
   const savePassword = async (button) => {
     const next = newPasswordInput.value;
     if (next.length < 8) {
-      toast("新密码至少 8 位", "error");
+      toast(t("settings.passwordTooShort"), "error");
       return;
     }
     if (next !== confirmPasswordInput.value) {
-      toast("两次输入的新密码不一致", "error");
+      toast(t("settings.passwordMismatch"), "error");
       return;
     }
     button.disabled = true;
@@ -120,7 +128,7 @@ export async function mount(view, ctx) {
         method: "POST",
         body: { currentPassword: currentPasswordInput.value, newPassword: next },
       });
-      toast("访问密码已更新", "success");
+      toast(t("settings.passwordUpdated"), "success");
       newPasswordInput.value = "";
       confirmPasswordInput.value = "";
       currentPasswordInput.value = "";
@@ -136,7 +144,7 @@ export async function mount(view, ctx) {
     button.disabled = true;
     try {
       await api("/auth/logout-all", { method: "POST", body: {} });
-      toast("已退出所有设备", "success");
+      toast(t("settings.loggedOutAll"), "success");
       location.reload();
     } catch (error) {
       toast(error.message, "error", 6000);
@@ -155,12 +163,12 @@ export async function mount(view, ctx) {
 
   const loadNetwork = async () => {
     clear(netBox);
-    netBox.appendChild(loadingState("读取网络地址…"));
+    netBox.appendChild(loadingState(t("settings.loadingNetwork")));
     try {
       const net = await api("/network");
       clear(netBox);
       if (!net.urls.length) {
-        netBox.appendChild(el("div", { class: "tiny faint" }, "未检测到局域网网卡地址"));
+        netBox.appendChild(el("div", { class: "tiny faint" }, t("settings.noLanAddress")));
         return;
       }
       const primary = net.urls[0];
@@ -172,7 +180,7 @@ export async function mount(view, ctx) {
         })
         .catch(() => {
           clear(qrBox);
-          qrBox.appendChild(el("div", { class: "tiny faint" }, "二维码生成失败"));
+          qrBox.appendChild(el("div", { class: "tiny faint" }, t("settings.qrFailed")));
         });
       netBox.appendChild(
         el(
@@ -184,35 +192,33 @@ export async function mount(view, ctx) {
             el(
               "div",
               { class: "tiny faint" },
-              net.enabled
-                ? "手机与电脑连接同一 Wi-Fi / 局域网后，打开以下地址并输入访问密码："
-                : "远程访问尚未开启：保存并重启后，以下地址才可访问：",
+              net.enabled ? t("settings.netHintEnabled") : t("settings.netHintDisabled"),
             ),
             net.urls.map((url, index) =>
               el(
                 "div",
                 { class: "web-url-row" },
-                index === 0 ? badge("主地址", "green") : badge("备用", "gray"),
+                index === 0 ? badge(t("settings.primaryAddress"), "green") : badge(t("settings.backupAddress"), "gray"),
                 el("span", { class: "mono tiny", style: { wordBreak: "break-all" } }, url),
-                el("button", { class: "btn xs ghost", onclick: () => copyText(url) }, "复制"),
+                el("button", { class: "btn xs ghost", onclick: () => copyText(url) }, t("settings.copy")),
               ),
             ),
             el(
               "div",
               { class: "hint-box tiny", style: { marginTop: "8px" } },
-              `Windows 防火墙若拦截访问，可在管理员终端执行：netsh advfirewall firewall add rule name="Firefly Astro Manager Web" dir=in action=allow protocol=TCP localport=${net.port}`,
+              t("settings.firewallHint", { port: net.port }),
             ),
             el(
               "div",
               { class: "tiny faint", style: { marginTop: "6px", lineHeight: "1.8" } },
-              "局域网内使用 HTTP + 访问密码即可；如需公网访问，建议通过 Tailscale、Cloudflare Tunnel 或反向代理（自带 HTTPS）转发到本端口，不要直接把端口映射到公网。",
+              t("settings.httpHint"),
             ),
           ),
           el(
             "div",
             { class: "qr-wrap" },
             qrBox,
-            el("div", { class: "tiny faint", style: { textAlign: "center", marginTop: "6px" } }, "手机扫码打开主地址"),
+            el("div", { class: "tiny faint", style: { textAlign: "center", marginTop: "6px" } }, t("settings.qrHint")),
           ),
         ),
       );
@@ -224,11 +230,11 @@ export async function mount(view, ctx) {
 
   const browse = async () => {
     if (!window.desktop?.pickFolder) {
-      toast("浏览器模式下请直接粘贴路径", "info");
+      toast(t("settings.browserPasteHint"), "info");
       return;
     }
     const dir = await window.desktop.pickFolder({
-      title: "选择 Astro 博客根目录",
+      title: t("settings.pickFolderTitle"),
       defaultPath: blogRootInput.value.trim() || undefined,
     });
     if (dir) blogRootInput.value = dir;
@@ -236,14 +242,14 @@ export async function mount(view, ctx) {
 
   const rescan = async (button) => {
     button.disabled = true;
-    const box = el("div", { class: "col", style: { gap: "8px", minWidth: "min(520px, 80vw)" } }, loadingState("正在扫描本机磁盘…"));
-    const dialog = modal({ title: "重新扫描本机博客", content: box, wide: true });
+    const box = el("div", { class: "col", style: { gap: "8px", minWidth: "min(520px, 80vw)" } }, loadingState(t("settings.scanning")));
+    const dialog = modal({ title: t("settings.rescanTitle"), content: box, wide: true });
     try {
       const result = await api("/discover");
       clear(box);
       const items = result.items || [];
       if (!items.length) {
-        box.appendChild(el("div", { class: "empty" }, "没有扫描到其他 Astro 博客"));
+        box.appendChild(el("div", { class: "empty" }, t("settings.noOtherBlogs")));
         return;
       }
       for (const item of items) {
@@ -259,10 +265,10 @@ export async function mount(view, ctx) {
                 { class: "row" },
                 el("b", {}, item.name),
                 item.features?.includes("Firefly") ? el("span", { class: "badge green" }, "Firefly") : null,
-                item.path === settings.blogRoot ? el("span", { class: "badge blue" }, "当前") : null,
+                item.path === settings.blogRoot ? el("span", { class: "badge blue" }, t("settings.currentBadge")) : null,
               ),
               el("div", { class: "tiny faint mono" }, item.path),
-              el("div", { class: "tiny faint" }, (item.features || []).join(" · ") || "Astro 博客"),
+              el("div", { class: "tiny faint" }, (item.features || []).join(" · ") || t("settings.astroBlogFallback")),
             ),
             el(
               "button",
@@ -273,7 +279,7 @@ export async function mount(view, ctx) {
                   btn.disabled = true;
                   try {
                     await api("/settings", { method: "PUT", body: { blogRoot: item.path } });
-                    toast("已切换博客", "success", 1200);
+                    toast(t("settings.blogSwitched"), "success", 1200);
                     dialog.close();
                     location.reload();
                   } catch (error) {
@@ -282,7 +288,7 @@ export async function mount(view, ctx) {
                   }
                 },
               },
-              item.path === settings.blogRoot ? "重新载入" : "切换",
+              item.path === settings.blogRoot ? t("settings.reload") : t("settings.switch"),
             ),
           ),
         );
@@ -302,9 +308,9 @@ export async function mount(view, ctx) {
         {
           class: "btn",
           onclick: (event) => save(event.currentTarget, { restart: true }),
-          title: "保存设置并重启桌面应用",
+          title: t("settings.saveAndRestartTitle"),
         },
-        "保存并重启应用",
+        t("settings.saveAndRestart"),
       )
     : null;
 
@@ -314,25 +320,25 @@ export async function mount(view, ctx) {
         const closeSelect = el(
           "select",
           {},
-          el("option", { value: "ask" }, "每次关闭时询问"),
-          el("option", { value: "tray" }, "隐藏到系统托盘常驻"),
-          el("option", { value: "quit" }, "直接退出应用"),
+          el("option", { value: "ask" }, t("settings.closeActionAsk")),
+          el("option", { value: "tray" }, t("settings.closeActionTray")),
+          el("option", { value: "quit" }, t("settings.closeActionQuit")),
         );
         const autoLaunchInput = el("input", { type: "checkbox" });
-        const trayStatus = el("div", { class: "tiny faint", style: { lineHeight: "1.7" } }, "读取桌面设置…");
+        const trayStatus = el("div", { class: "tiny faint", style: { lineHeight: "1.7" } }, t("settings.loadingDesktopSettings"));
         const renderConfig = (cfg) => {
           closeSelect.value = cfg.closeAction || "ask";
           autoLaunchInput.checked = Boolean(cfg.autoLaunch);
           autoLaunchInput.disabled = !cfg.autoLaunchSupported;
           trayStatus.textContent = cfg.trayAvailable
-            ? "关闭窗口时可选择隐藏到系统托盘常驻（内嵌服务与远程访问继续运行）或直接退出；关闭询问框里勾选「记住我的选择」后不再询问，可随时在这里修改。"
-            : "当前环境未创建托盘图标，关闭窗口将直接退出。";
+            ? t("settings.trayAvailableHint")
+            : t("settings.trayUnavailableHint");
         };
         const applyConfig = async (patch) => {
           try {
             const cfg = await window.desktop.setConfig(patch);
             renderConfig(cfg);
-            toast("桌面设置已保存", "success", 1500);
+            toast(t("settings.desktopSaved"), "success", 1500);
           } catch (error) {
             toast(error.message, "error");
           }
@@ -353,12 +359,12 @@ export async function mount(view, ctx) {
         return el(
           "div",
           { class: "card" },
-          el("div", { class: "card-title" }, el("h2", {}, "桌面与托盘")),
+          el("div", { class: "card-title" }, el("h2", {}, t("settings.desktopSectionTitle"))),
           el(
             "div",
             { class: "form-grid" },
-            field("关闭窗口时", closeSelect, { hint: "修改后立即生效，无需重启" }),
-            el("label", { class: "chk-row" }, autoLaunchInput, "开机自动启动（默认关闭；开机后直接常驻托盘）"),
+            field(t("settings.closeWindowLabel"), closeSelect, { hint: t("settings.closeWindowHint") }),
+            el("label", { class: "chk-row" }, autoLaunchInput, t("settings.autoLaunchLabel")),
             trayStatus,
           ),
         );
@@ -371,8 +377,8 @@ export async function mount(view, ctx) {
     el(
       "div",
       { class: "card-title" },
-      el("h2", {}, "Web 远程访问"),
-      el("span", { class: "tiny faint" }, "默认关闭；开启后可用手机/其他电脑浏览器访问"),
+      el("h2", {}, t("settings.webSectionTitle")),
+      el("span", { class: "tiny faint" }, t("settings.webSectionHint")),
     ),
     el(
       "div",
@@ -383,38 +389,40 @@ export async function mount(view, ctx) {
         el(
           "div",
           { class: "card-title", style: { marginBottom: "0" } },
-          el("h2", {}, "访问设置"),
-          el("span", { class: "tiny faint" }, web.enabled ? "已开启远程访问" : "未开启（仅本机访问）"),
+          el("h2", {}, t("settings.accessSettingsTitle")),
+          el(
+            "span",
+            { class: "tiny faint" },
+            web.enabled ? t("settings.webEnabledStatus") : t("settings.webDisabledStatus"),
+          ),
         ),
-        el("label", { class: "chk-row" }, webEnabledInput, "启用远程访问（监听 0.0.0.0）"),
+        el("label", { class: "chk-row" }, webEnabledInput, t("settings.enableWebLabel")),
         el(
           "div",
           { class: "form-row" },
-          field("访问端口", webPortInput, { hint: "默认 4322，修改后需重启生效" }),
-          field("无操作自动退出", webIdleInput, {
-            hint: "离开网页超过该时长后需要重新输入密码；仅对需要登录的访问生效",
+          field(t("settings.webPortLabel"), webPortInput, { hint: t("settings.webPortHint") }),
+          field(t("settings.idleLabel"), webIdleInput, {
+            hint: t("settings.idleHint"),
           }),
         ),
         idleCustomField,
         el(
           "div",
           { class: "chk-stack" },
-          el("label", { class: "chk-row" }, webReadOnlyInput, "只读模式（远程只能查看，不能修改/推送）"),
-          el("label", { class: "chk-row" }, webAuthLocalInput, "本机访问也需要登录"),
+          el("label", { class: "chk-row" }, webReadOnlyInput, t("settings.readOnlyLabel")),
+          el("label", { class: "chk-row" }, webAuthLocalInput, t("settings.authLocalLabel")),
         ),
         el(
           "div",
           { class: "row wrap" },
-          el("button", { class: "btn primary", onclick: (event) => save(event.currentTarget) }, "保存远程访问设置"),
+          el("button", { class: "btn primary", onclick: (event) => save(event.currentTarget) }, t("settings.saveWeb")),
           restartButton,
-          el("button", { class: "btn ghost", onclick: () => loadNetwork() }, "刷新地址"),
+          el("button", { class: "btn ghost", onclick: () => loadNetwork() }, t("settings.refreshAddress")),
         ),
         el(
           "div",
           { class: "tiny faint" },
-          isDesktop
-            ? "提示：修改端口或开关后需要重启应用生效，可点击「保存并重启应用」。"
-            : "提示：修改端口或开关后需要重启服务（Ctrl+C 后重新 npm start）生效。",
+          isDesktop ? t("settings.webRestartHintDesktop") : t("settings.webRestartHintWeb"),
         ),
       ),
       el(
@@ -423,29 +431,29 @@ export async function mount(view, ctx) {
         el(
           "div",
           { class: "card-title", style: { marginBottom: "0" } },
-          el("h2", {}, "访问密码"),
+          el("h2", {}, t("settings.passwordTitle")),
           el(
             "span",
             { class: "tiny faint" },
-            web.hasPassword ? "已设置访问密码" : "尚未设置（开启远程访问前必须设置）",
+            web.hasPassword ? t("settings.passwordSet") : t("settings.passwordNotSet"),
           ),
         ),
         el(
           "div",
           { class: "form-row" },
-          field("当前密码", currentPasswordInput),
-          field("新密码", newPasswordInput, { hint: "至少 8 位" }),
+          field(t("settings.currentPassword"), currentPasswordInput),
+          field(t("settings.newPassword"), newPasswordInput, { hint: t("settings.passwordMinHint") }),
         ),
-        field("确认新密码", confirmPasswordInput),
+        field(t("settings.confirmPassword"), confirmPasswordInput),
         el(
           "div",
           { class: "row wrap" },
-          el("button", { class: "btn", onclick: (event) => savePassword(event.currentTarget) }, "保存密码"),
+          el("button", { class: "btn", onclick: (event) => savePassword(event.currentTarget) }, t("settings.savePassword")),
           web.hasPassword
-            ? el("button", { class: "btn ghost danger", onclick: (event) => logoutAll(event.currentTarget) }, "退出所有设备")
+            ? el("button", { class: "btn ghost danger", onclick: (event) => logoutAll(event.currentTarget) }, t("settings.logoutAll"))
             : null,
           !window.desktop?.isDesktop
-            ? el("button", { class: "btn ghost", onclick: logoutSelf }, "退出登录")
+            ? el("button", { class: "btn ghost", onclick: logoutSelf }, t("settings.logoutSelf"))
             : null,
         ),
       ),
@@ -454,7 +462,7 @@ export async function mount(view, ctx) {
     el(
       "div",
       { class: "card-title", style: { marginBottom: "8px" } },
-      el("h2", {}, "访问地址与二维码"),
+      el("h2", {}, t("settings.addressSectionTitle")),
     ),
     netBox,
   );
@@ -462,33 +470,33 @@ export async function mount(view, ctx) {
   const blogCard = el(
     "div",
     { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, "博客与运行")),
+    el("div", { class: "card-title" }, el("h2", {}, t("settings.blogSectionTitle"))),
     el(
       "div",
       { class: "form-grid" },
       field(
-        "博客根目录",
-        el("div", { class: "row" }, blogRootInput, el("button", { class: "btn ghost", onclick: browse }, "浏览…")),
-        { hint: "包含 astro.config.mjs 与 src/content 的目录，例如 D:\\Astroblogtest" },
+        t("settings.blogRoot"),
+        el("div", { class: "row" }, blogRootInput, el("button", { class: "btn ghost", onclick: browse }, t("settings.browse"))),
+        { hint: t("settings.blogRootHint") },
       ),
       el(
         "div",
         { class: "form-row" },
-        field("预览端口", portInput, { hint: "astro dev 使用的端口，下次启动本地运行时生效" }),
-        field("时区偏移", tzInput, { hint: "写入 frontmatter 的时间时使用" }),
+        field(t("settings.previewPort"), portInput, { hint: t("settings.previewPortHint") }),
+        field(t("settings.timezoneOffset"), tzInput, { hint: t("settings.timezoneOffsetHint") }),
       ),
       el(
         "div",
         { class: "form-row" },
-        field("编辑器字号", fontSizeInput),
-        field("历史版本上限", historyInput, { hint: "每篇文章保留的自动备份份数" }),
+        field(t("settings.editorFontSize"), fontSizeInput),
+        field(t("settings.historyLimit"), historyInput, { hint: t("settings.historyLimitHint") }),
       ),
-      el("label", { class: "chk-row" }, autoBackupInput, "保存文章前自动生成历史版本"),
+      el("label", { class: "chk-row" }, autoBackupInput, t("settings.autoBackupLabel")),
       el(
         "div",
         { class: "row wrap" },
-        el("button", { class: "btn primary", onclick: (event) => save(event.currentTarget) }, "保存设置"),
-        el("button", { class: "btn", onclick: (event) => rescan(event.currentTarget) }, "重新扫描博客"),
+        el("button", { class: "btn primary", onclick: (event) => save(event.currentTarget) }, t("settings.saveSettings")),
+        el("button", { class: "btn", onclick: (event) => rescan(event.currentTarget) }, t("settings.rescanBlogs")),
         el(
           "button",
           {
@@ -497,13 +505,13 @@ export async function mount(view, ctx) {
               await api("/open-folder", { method: "POST", body: {} });
             },
           },
-          "打开博客目录",
+          t("settings.openBlogDir"),
         ),
       ),
       el(
         "div",
         { class: "tiny faint" },
-        "提示：修改预览端口后，下次点击「启动」时会使用新端口；面板自身端口由桌面应用自动分配。",
+        t("settings.previewPortNotice"),
       ),
     ),
   );
@@ -511,21 +519,21 @@ export async function mount(view, ctx) {
   const gitCard = el(
     "div",
     { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, "Git 默认值")),
+    el("div", { class: "card-title" }, el("h2", {}, t("settings.gitDefaultsTitle"))),
     el(
       "div",
       { class: "form-grid" },
       el(
         "div",
         { class: "form-row" },
-        field("远端名称", remoteInput),
-        field("默认分支", branchInput),
+        field(t("settings.remoteName"), remoteInput),
+        field(t("settings.defaultBranch"), branchInput),
       ),
-      field("提交信息模板", templateInput, { hint: "占位符 {summary} 会替换为改动摘要" }),
+      field(t("settings.commitTemplate"), templateInput, { hint: t("settings.commitTemplateHint") }),
       el(
         "div",
         { class: "row wrap" },
-        el("button", { class: "btn", onclick: (event) => save(event.currentTarget) }, "保存 Git 设置"),
+        el("button", { class: "btn", onclick: (event) => save(event.currentTarget) }, t("settings.saveGit")),
       ),
     ),
   );
@@ -533,7 +541,7 @@ export async function mount(view, ctx) {
   const recentCard = el(
     "div",
     { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, "最近使用的博客")),
+    el("div", { class: "card-title" }, el("h2", {}, t("settings.recentBlogs"))),
     settings.recentBlogs?.length
       ? el(
           "div",
@@ -543,23 +551,21 @@ export async function mount(view, ctx) {
               "div",
               { class: "row" },
               el("span", { class: "mono tiny", style: { flex: "1", wordBreak: "break-all" } }, dir),
-              dir === settings.blogRoot ? el("span", { class: "badge blue" }, "当前") : null,
+              dir === settings.blogRoot ? el("span", { class: "badge blue" }, t("settings.currentBadge")) : null,
             ),
           ),
         )
-      : el("div", { class: "tiny faint" }, "暂无历史记录"),
+      : el("div", { class: "tiny faint" }, t("settings.noRecentBlogs")),
   );
 
   const aboutCard = el(
     "div",
     { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, "关于")),
+    el("div", { class: "card-title" }, el("h2", {}, t("settings.aboutTitle"))),
     el(
       "div",
       { class: "small muted", style: { lineHeight: "1.8" } },
-      isDesktop
-        ? `Firefly Astro Manager （作者：Supermini233） 一款便捷的运维工具，帮助你管理 Firefly 主题 Astro 博客。`
-        : "Firefly Astro Manager （作者：Supermini233） 一款便捷的运维工具，帮助你管理 Firefly 主题 Astro 博客。",
+      t("settings.aboutDescription"),
     ),
   );
 
@@ -577,7 +583,7 @@ export async function mount(view, ctx) {
   const pathsCard = el(
     "div",
     { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, "识别到的路径")),
+    el("div", { class: "card-title" }, el("h2", {}, t("settings.detectedPaths"))),
     el(
       "div",
       { class: "kv-columns" },

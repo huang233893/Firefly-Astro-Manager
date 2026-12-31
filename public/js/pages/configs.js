@@ -1,4 +1,5 @@
 import { api } from "../api.js";
+import { t } from "../i18n.js";
 import {
   el,
   clear,
@@ -20,7 +21,7 @@ const state = {
 };
 
 function summarize(node) {
-  if (node.type === "object") return `{ ${node.children?.length || 0} 项 }`;
+  if (node.type === "object") return t("configs.summaryObject", { count: node.children?.length || 0 });
   if (node.type === "array") {
     const values = node.value;
     if (Array.isArray(values)) {
@@ -30,7 +31,7 @@ function summarize(node) {
         .join(", ");
       return `[ ${preview}${values.length > 3 ? " …" : ""} ]`;
     }
-    return "[ 表达式 ]";
+    return t("configs.arrayExpressionPreview");
   }
   if (node.type === "expression") return String(node.code || "").slice(0, 40);
   if (node.type === "boolean") return node.value ? "true" : "false";
@@ -54,28 +55,33 @@ async function writeValue(node, value) {
 function errorMessage(error) {
   const detail = error.payload?.detail;
   if (Array.isArray(detail)) {
-    return detail.map((item) => `${item.line ? `第 ${item.line} 行：` : ""}${item.message}`).join("\n");
+    return detail
+      .map((item) =>
+        item.line ? t("configs.lineMessage", { line: item.line, message: item.message }) : item.message,
+      )
+      .join("\n");
   }
   return error.message;
 }
 
 /** 列表里展示的当前值（只读预览） */
 function valueText(node) {
-  if (node.sensitive) return el("span", { class: "mono tiny faint" }, "••••••（已隐藏）");
+  if (node.sensitive) return el("span", { class: "mono tiny faint" }, t("configs.sensitiveHidden"));
   if (node.type === "boolean") {
     return el("span", { class: "mono tiny", style: { color: node.value ? "var(--accent-2)" : "var(--text-faint)" } }, node.value ? "true" : "false");
   }
   if (node.type === "null") return el("span", { class: "mono tiny faint" }, "null");
   if (node.type === "array") {
-    if (Array.isArray(node.value)) return el("span", { class: "mono tiny" }, `[ ${node.value.length} 项 ]`);
-    return el("span", { class: "mono tiny faint" }, "表达式");
+    if (Array.isArray(node.value))
+      return el("span", { class: "mono tiny" }, t("configs.arrayCount", { count: node.value.length }));
+    return el("span", { class: "mono tiny faint" }, t("configs.expression"));
   }
   if (node.type === "expression") return el("span", { class: "mono tiny faint truncate" }, String(node.code || ""));
   const text = String(node.value ?? "");
   return el(
     "span",
     { class: `mono tiny truncate ${text === "" ? "faint" : ""}`, title: text },
-    text === "" ? "（空）" : text,
+    text === "" ? t("configs.emptyValue") : text,
   );
 }
 
@@ -83,9 +89,13 @@ function valueText(node) {
 function buildFieldEditor(node) {
   if (node.type === "boolean") {
     const box = el("input", { type: "checkbox", checked: Boolean(node.value) });
-    const hint = el("span", { class: "tiny faint" }, node.value ? "当前为 true" : "当前为 false");
+    const hint = el(
+      "span",
+      { class: "tiny faint" },
+      node.value ? t("configs.currentTrue") : t("configs.currentFalse"),
+    );
     box.addEventListener("change", () => {
-      hint.textContent = box.checked ? "将保存为 true" : "将保存为 false";
+      hint.textContent = box.checked ? t("configs.willSaveTrue") : t("configs.willSaveFalse");
     });
     return {
       control: el("label", { class: "chk-row", style: { minHeight: "34px" } }, box, hint),
@@ -97,7 +107,7 @@ function buildFieldEditor(node) {
     return { control: input, read: () => Number(input.value) };
   }
   if (node.type === "null") {
-    const input = el("input", { type: "text", placeholder: "留空保存为 null" });
+    const input = el("input", { type: "text", placeholder: t("configs.nullPlaceholder") });
     return { control: input, read: () => (input.value === "" ? null : input.value) };
   }
   if (node.type === "array") {
@@ -110,17 +120,17 @@ function buildFieldEditor(node) {
         "div",
         { class: "col", style: { gap: "6px" } },
         textarea,
-        el("div", { class: "tiny faint" }, `共 ${count} 项；必须是合法 JSON 数组，对象数组（友链 / 导航菜单等）也可以`),
+        el("div", { class: "tiny faint" }, t("configs.arrayHelp", { count })),
         errorBox,
       ),
       read: () => {
         try {
           const parsed = JSON.parse(textarea.value);
-          if (!Array.isArray(parsed)) throw new Error("必须是 JSON 数组");
+          if (!Array.isArray(parsed)) throw new Error(t("configs.arrayMustBeJson"));
           errorBox.textContent = "";
           return parsed;
         } catch (error) {
-          errorBox.textContent = `JSON 解析失败：${error.message}`;
+          errorBox.textContent = t("configs.jsonParseFailed", { message: error.message });
           throw new Error(errorBox.textContent);
         }
       },
@@ -133,7 +143,7 @@ function buildFieldEditor(node) {
     ? el("textarea", { rows: Math.min(14, Math.max(4, text.split("\n").length + 1)), class: "mono" })
     : el("input", { type: node.sensitive ? "password" : "text" });
   input.value = text;
-  if (node.sensitive) input.placeholder = "已隐藏，填写新值保存即覆盖";
+  if (node.sensitive) input.placeholder = t("configs.sensitivePlaceholder");
   const control = node.sensitive
     ? el(
         "div",
@@ -151,9 +161,9 @@ function buildFieldEditor(node) {
                 input.type = input.type === "password" ? "text" : "password";
               },
             },
-            "显示 / 隐藏",
+            t("configs.toggleVisibility"),
           ),
-          el("span", { class: "tiny faint" }, "敏感字段：内容默认隐藏，直接填写新值保存即可覆盖"),
+          el("span", { class: "tiny faint" }, t("configs.sensitiveHint")),
         ),
       )
     : input;
@@ -170,19 +180,19 @@ function openEditor(node, rerender) {
     content: el(
       "div",
       { class: "col", style: { gap: "10px" } },
-      el("div", { class: "tiny faint mono", style: { wordBreak: "break-all" } }, `${pathText}（第 ${node.line} 行）`),
+      el("div", { class: "tiny faint mono", style: { wordBreak: "break-all" } }, t("configs.pathLine", { path: pathText, line: node.line })),
       editor.control,
       el(
         "details",
         { class: "cfg-source" },
-        el("summary", { class: "tiny faint", style: { cursor: "pointer", padding: "4px 0" } }, "查看当前源码"),
+        el("summary", { class: "tiny faint", style: { cursor: "pointer", padding: "4px 0" } }, t("configs.viewSource")),
         el("pre", { class: "codeblock tiny", style: { marginTop: "6px", maxHeight: "180px" } }, node.code || "—"),
       ),
     ),
     actions: [
-      { label: "取消", class: "ghost", onClick: () => {} },
+      { label: t("configs.cancel"), class: "ghost", onClick: () => {} },
       {
-        label: "保存",
+        label: t("configs.save"),
         class: "primary",
         onClick: async () => {
           let value;
@@ -197,7 +207,7 @@ function openEditor(node, rerender) {
           } catch (error) {
             throw new Error(errorMessage(error));
           }
-          toast(`已写入 ${state.detail.file}`, "success", 2000);
+          toast(t("configs.written", { file: state.detail.file }), "success", 2000);
           rerender?.();
         },
       },
@@ -217,7 +227,13 @@ function renderLeaf(node, level, rerender) {
       "div",
       { class: "lv-label" },
       el("b", { title: node.path.join(".") }, String(node.key)),
-      el("span", {}, `${node.label && node.label !== node.key ? `${node.label} · ` : ""}第 ${node.line} 行`),
+      el(
+        "span",
+        {},
+        node.label && node.label !== node.key
+          ? t("configs.labelWithLine", { label: node.label, line: node.line })
+          : t("configs.lineNumber", { line: node.line }),
+      ),
     ),
   );
 
@@ -226,7 +242,7 @@ function renderLeaf(node, level, rerender) {
       el("div", { class: "lv-value" }, el("div", { class: "codeblock tiny", style: { maxHeight: "120px" } }, node.code || "—")),
     );
     row.appendChild(
-      el("div", { class: "tiny faint lv-actions" }, node.type === "object" ? "" : "需源码模式修改"),
+      el("div", { class: "tiny faint lv-actions" }, node.type === "object" ? "" : t("configs.needRawMode")),
     );
     return row;
   }
@@ -245,17 +261,17 @@ function renderLeaf(node, level, rerender) {
             openEditor(node, rerender);
           },
         },
-        "编辑",
+        t("configs.edit"),
       ),
       el(
         "button",
         {
           class: "btn xs ghost",
-          title: "复制字段路径",
+          title: t("configs.copyPathTitle"),
           onclick: (event) => {
             event.stopPropagation();
             navigator.clipboard.writeText(node.path.join("."));
-            toast("已复制字段路径", "success", 1500);
+            toast(t("configs.copyPathDone"), "success", 1500);
           },
         },
         "⧉",
@@ -299,7 +315,7 @@ function renderNode(node, level, container, rerender) {
       el(
         "div",
         { style: { padding: "6px 0 10px 10px" } },
-        el("div", { class: "tiny faint", style: { marginBottom: "6px" } }, "该项包含表达式元素，仅支持源码模式编辑"),
+        el("div", { class: "tiny faint", style: { marginBottom: "6px" } }, t("configs.expressionRawOnly")),
         el("pre", { class: "codeblock tiny", style: { maxHeight: "220px" } }, node.code || ""),
       ),
     );
@@ -312,7 +328,7 @@ function renderTree(container, ctx) {
   clear(container);
   const tree = state.detail.tree;
   if (!tree) {
-    container.appendChild(emptyState("该配置没有结构化内容"));
+    container.appendChild(emptyState(t("configs.noTree")));
     return;
   }
   const rerender = () => {
@@ -322,7 +338,7 @@ function renderTree(container, ctx) {
     el(
       "div",
       { class: "hint-box", style: { marginBottom: "10px" } },
-      `正在编辑 ${state.detail.file} » ${state.detail.exportName}。修改会做 TypeScript 语法校验并自动备份原文件，注释与排版保持不变；敏感字段（token / password）会默认隐藏。`,
+      t("configs.editingHint", { file: state.detail.file, exportName: state.detail.exportName }),
     ),
   );
   const treeBox = el("div", { class: "tree" });
@@ -347,11 +363,17 @@ async function renderRaw(container, ctx) {
   const showDiagnostics = (items) => {
     clear(diagnostics);
     if (!items.length) {
-      diagnostics.appendChild(el("div", { class: "tiny", style: { color: "var(--accent-2)" } }, "✓ TypeScript 语法检查通过"));
+      diagnostics.appendChild(el("div", { class: "tiny", style: { color: "var(--accent-2)" } }, t("configs.tsCheckPassed")));
       return;
     }
     for (const item of items) {
-      diagnostics.appendChild(el("div", { class: "err-box tiny" }, `${item.line ? `第 ${item.line} 行：` : ""}${item.message}`));
+      diagnostics.appendChild(
+        el(
+          "div",
+          { class: "err-box tiny" },
+          item.line ? t("configs.lineMessage", { line: item.line, message: item.message }) : item.message,
+        ),
+      );
     }
   };
   showDiagnostics(result.diagnostics || []);
@@ -372,7 +394,7 @@ async function renderRaw(container, ctx) {
                   method: "PUT",
                   body: { file: `src/config/${state.detail.file}`, raw: textarea.value },
                 });
-                toast("源码已保存（已通过语法校验）", "success");
+                toast(t("configs.rawSaved"), "success");
                 const again = await api("/configs/raw", { query: { file: `src/config/${state.detail.file}` } });
                 showDiagnostics(again.diagnostics || []);
                 openModule(ctx, state.detail.file, state.detail.exportName);
@@ -383,7 +405,7 @@ async function renderRaw(container, ctx) {
               }
             },
           },
-          "保存到文件",
+          t("configs.saveToFile"),
         ),
         el(
           "button",
@@ -391,18 +413,18 @@ async function renderRaw(container, ctx) {
             class: "btn ghost",
             onclick: async () => {
               const ok = await confirmDialog({
-                title: "放弃修改",
-                message: "重新从磁盘读取该文件，未保存的修改会丢失。",
-                confirmText: "重新加载",
+                title: t("configs.discardTitle"),
+                message: t("configs.discardMessage"),
+                confirmText: t("configs.reload"),
               });
               if (!ok) return;
               renderRaw(container, ctx);
             },
           },
-          "重新加载",
+          t("configs.reload"),
         ),
         el("div", { class: "spacer" }),
-        el("span", { class: "tiny faint" }, `文件内容 ${textarea.value.length} 字符`),
+        el("span", { class: "tiny faint" }, t("configs.fileChars", { count: textarea.value.length })),
       ),
       textarea,
       diagnostics,
@@ -413,7 +435,7 @@ async function renderRaw(container, ctx) {
 async function openModule(ctx, file, exportName) {
   const body = document.getElementById("cfgBody");
   if (!body) return;
-  body.replaceChildren(loadingState("正在解析配置…"));
+  body.replaceChildren(loadingState(t("configs.parsing")));
   try {
     state.detail = await api("/configs/one", { query: { file, export: exportName } });
     for (const item of document.querySelectorAll(".cfg-item")) {
@@ -456,20 +478,20 @@ export async function mount(view, ctx) {
           el(
             "span",
             {},
-            `${module.file} · ${module.fieldCount} 项${module.diagnostics ? " · 语法异常" : ""}${
-              module.file === "friendsConfig.ts" ? " · 也可在「友链管理」可视化编辑" : ""
-            }`,
+            `${t("configs.moduleMeta", { file: module.file, count: module.fieldCount })}${
+              module.diagnostics ? t("configs.diagnosticsSuffix") : ""
+            }${module.file === "friendsConfig.ts" ? t("configs.friendsEditSuffix") : ""}`,
           ),
         ),
       );
     }
   }
 
-  const body = el("div", { class: "card", id: "cfgBody" }, loadingState("选择左侧配置…"));
+  const body = el("div", { class: "card", id: "cfgBody" }, loadingState(t("configs.selectConfig")));
   const titleBox = el(
     "div",
     { class: "card-title", style: { marginBottom: "8px" } },
-    el("h2", { id: "cfgTitle" }, "配置项"),
+    el("h2", { id: "cfgTitle" }, t("configs.title")),
     el("span", { id: "cfgDesc", class: "tiny faint" }, ""),
   );
 
@@ -488,7 +510,7 @@ export async function mount(view, ctx) {
           if (state.detail) renderTree(body, ctx);
         },
       },
-      "结构化",
+      t("configs.modeTree"),
     ),
     el(
       "button",
@@ -502,7 +524,7 @@ export async function mount(view, ctx) {
           if (state.detail) await renderRaw(body, ctx);
         },
       },
-      "源码",
+      t("configs.modeRaw"),
     ),
     el(
       "button",
@@ -513,14 +535,14 @@ export async function mount(view, ctx) {
           const raw = api("/configs/raw", { query: { file: `src/config/${state.detail.file}` } });
           raw.then((result) =>
             modal({
-              title: `${state.detail.file}（只读预览）`,
+              title: t("configs.readOnlyPreview", { file: state.detail.file }),
               wide: true,
               content: el("pre", { class: "codeblock", style: { maxHeight: "65vh" } }, result.raw),
             }),
           );
         },
       },
-      "查看原文",
+      t("configs.viewRaw"),
     ),
   );
   modeButtons.querySelector("#modeTree").classList.add("primary");
@@ -546,7 +568,7 @@ export async function mount(view, ctx) {
           el(
             "div",
             { class: "tiny faint" },
-            "提示：结构化编辑只会替换目标字面量本身，原文件的注释、导入与格式不会被重写。",
+            t("configs.tipNote"),
           ),
         ),
         body,

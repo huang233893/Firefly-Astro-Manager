@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { BACKUP_DIR, blogPaths, getBlogRoot } from "../settings.js";
 import { HttpError, ensureDir, exists, timestamp, walk } from "./fsx.js";
+import { t } from "./i18n.js";
 
 const BACKUP_ITEMS = [
   "src/content/posts",
@@ -24,7 +25,7 @@ async function dirSize(dir) {
   return total;
 }
 
-export async function createBackup(label = "手动备份") {
+export async function createBackup(label = t("server.backup.manualLabel")) {
   const root = getBlogRoot();
   await ensureDir(BACKUP_DIR);
   const id = timestamp();
@@ -72,12 +73,12 @@ export async function listBackups() {
 
 export async function restoreBackup(id) {
   const target = path.join(BACKUP_DIR, String(id || ""));
-  if (!(await exists(target))) throw new HttpError(404, "备份不存在");
+  if (!(await exists(target))) throw new HttpError(404, t("server.backup.notFound"));
   const manifestFile = path.join(target, "manifest.json");
-  if (!(await exists(manifestFile))) throw new HttpError(422, "备份缺少 manifest.json");
+  if (!(await exists(manifestFile))) throw new HttpError(422, t("server.backup.missingManifest"));
   const manifest = JSON.parse(await fs.readFile(manifestFile, "utf8"));
   const root = getBlogRoot();
-  const preRestore = await createBackup(`恢复前自动备份（${id}）`);
+  const preRestore = await createBackup(t("server.backup.preRestoreLabel", { id }));
   const restored = [];
   for (const rel of manifest.items) {
     const src = path.join(target, rel);
@@ -93,7 +94,7 @@ export async function restoreBackup(id) {
 
 export async function deleteBackup(id) {
   const target = path.join(BACKUP_DIR, String(id || ""));
-  if (!(await exists(target))) throw new HttpError(404, "备份不存在");
+  if (!(await exists(target))) throw new HttpError(404, t("server.backup.notFound"));
   await fs.rm(target, { recursive: true, force: true });
   return { id };
 }

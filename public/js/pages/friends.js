@@ -1,4 +1,5 @@
 import { api } from "../api.js";
+import { t } from "../i18n.js";
 import {
   el,
   clear,
@@ -61,7 +62,7 @@ async function writeField(index, key, value) {
 function errorText(error) {
   const detail = error.payload?.detail;
   if (Array.isArray(detail)) {
-    return detail.map((item) => `${item.line ? `第 ${item.line} 行：` : ""}${item.message}`).join("\n");
+    return detail.map((item) => `${item.line ? t("friends.errorLinePrefix", { line: item.line }) : ""}${item.message}`).join("\n");
   }
   return error.message;
 }
@@ -137,10 +138,10 @@ function friendForm(initial = {}) {
     enabled: initial.enabled !== false,
   };
 
-  const titleInput = el("input", { type: "text", value: values.title, placeholder: "对方站点名称" });
+  const titleInput = el("input", { type: "text", value: values.title, placeholder: t("friends.titlePlaceholder") });
   const siteInput = el("input", { type: "text", value: values.siteurl, placeholder: "https://example.com/" });
   const imgInput = el("input", { type: "text", value: values.imgurl, placeholder: "https://example.com/avatar.png" });
-  const descInput = el("textarea", { rows: 3, placeholder: "一句话介绍" });
+  const descInput = el("textarea", { rows: 3, placeholder: t("friends.descPlaceholder") });
   descInput.value = values.desc;
   const weightInput = el("input", { type: "number", value: values.weight });
   const enabledInput = el("input", { type: "checkbox", checked: values.enabled });
@@ -150,13 +151,13 @@ function friendForm(initial = {}) {
     clear(preview);
     const src = avatarSrc(imgInput.value);
     if (!src) {
-      preview.appendChild(el("div", { class: "friend-avatar friend-avatar-fallback" }, "预"));
+      preview.appendChild(el("div", { class: "friend-avatar friend-avatar-fallback" }, t("friends.avatarPreviewFallback")));
       return;
     }
-    const img = el("img", { class: "friend-avatar", src, alt: "头像预览" });
+    const img = el("img", { class: "friend-avatar", src, alt: t("friends.avatarPreviewAlt") });
     img.addEventListener("error", () => {
       clear(preview);
-      preview.appendChild(el("div", { class: "friend-avatar friend-avatar-fallback" }, "失效"));
+      preview.appendChild(el("div", { class: "friend-avatar friend-avatar-fallback" }, t("friends.avatarInvalidFallback")));
     });
     preview.appendChild(img);
   };
@@ -165,7 +166,7 @@ function friendForm(initial = {}) {
 
   const tagWrap = chipsInput(values.tags, (next) => {
     values.tags = next;
-  }, "输入标签后回车，如 Blog");
+  }, t("friends.tagsPlaceholder"));
 
   const pickMedia = async () => {
     try {
@@ -173,11 +174,11 @@ function friendForm(initial = {}) {
       const images = (result.items || []).slice(0, 200);
       const grid = el("div", { class: "media-pick-grid" });
       const dialog = modal({
-        title: "选择头像图片",
+        title: t("friends.pickMediaTitle"),
         wide: true,
         content: images.length
           ? grid
-          : emptyState("图片资源里还没有图片，可先到「图片资源」页上传"),
+          : emptyState(t("friends.pickMediaEmpty")),
       });
       for (const item of images) {
         grid.appendChild(
@@ -204,10 +205,10 @@ function friendForm(initial = {}) {
   };
 
   const applyBox = el("div", { class: "col", style: { gap: "6px" } });
-  const applyText = el("textarea", { rows: 3, placeholder: "把对方发来的友链申请信息粘贴到这里，例如：\n站点名称：某某的小站\n站点地址：https://example.com/\n头像地址：https://example.com/avatar.png\n描述：一句话介绍" });
+  const applyText = el("textarea", { rows: 3, placeholder: t("friends.applyPlaceholder") });
   applyBox.appendChild(
     el("details", {},
-      el("summary", { class: "tiny faint", style: { cursor: "pointer", padding: "4px 0" } }, "粘贴友链申请文本自动填入"),
+      el("summary", { class: "tiny faint", style: { cursor: "pointer", padding: "4px 0" } }, t("friends.applySummary")),
       el("div", { class: "col", style: { gap: "6px", marginTop: "6px" } },
         applyText,
         el("div", { class: "row" },
@@ -219,25 +220,25 @@ function friendForm(initial = {}) {
               const filled = [];
               if (parsed.title) {
                 titleInput.value = parsed.title;
-                filled.push("名称");
+                filled.push(t("friends.applyFilledName"));
               }
               if (parsed.siteurl) {
                 siteInput.value = parsed.siteurl;
-                filled.push("网址");
+                filled.push(t("friends.applyFilledUrl"));
               }
               if (parsed.imgurl) {
                 imgInput.value = parsed.imgurl;
                 renderPreview();
-                filled.push("头像");
+                filled.push(t("friends.applyFilledAvatar"));
               }
               if (parsed.desc) {
                 descInput.value = parsed.desc;
-                filled.push("描述");
+                filled.push(t("friends.labelDesc"));
               }
-              toast(filled.length ? `已填入：${filled.join(" / ")}` : "没有识别到可用信息，请手动填写", filled.length ? "success" : "warn");
+              toast(filled.length ? t("friends.applyFilled", { fields: filled.join(" / ") }) : t("friends.applyNotFound"), filled.length ? "success" : "warn");
             },
-          }, "解析并填入"),
-          el("span", { class: "tiny faint" }, "支持「站点名称 / 网址 / 头像 / 描述」等常见写法"),
+          }, t("friends.applyParseButton")),
+          el("span", { class: "tiny faint" }, t("friends.applyHint")),
         ),
       ),
     ),
@@ -246,28 +247,28 @@ function friendForm(initial = {}) {
   const body = el(
     "div",
     { class: "col", style: { gap: "10px" } },
-    field("站点名称", titleInput, { required: true }),
-    field("站点地址", siteInput, { required: true, hint: "以 http:// 或 https:// 开头" }),
+    field(t("friends.labelSiteName"), titleInput, { required: true }),
+    field(t("friends.labelSiteUrl"), siteInput, { required: true, hint: t("friends.siteUrlHint") }),
     el("div", { class: "row", style: { alignItems: "flex-end" } },
-      field("头像地址", imgInput, { hint: "可留空；也可从图片资源里选" }),
+      field(t("friends.labelAvatarUrl"), imgInput, { hint: t("friends.avatarUrlHint") }),
       preview,
-      el("button", { type: "button", class: "btn xs", onclick: pickMedia }, "从图片资源选择"),
+      el("button", { type: "button", class: "btn xs", onclick: pickMedia }, t("friends.pickMediaButton")),
     ),
-    field("描述", descInput, { hint: "一句话介绍，显示在友链卡片上" }),
+    field(t("friends.labelDesc"), descInput, { hint: t("friends.descHint") }),
     el("div", { class: "row wrap", style: { gap: "10px" } },
-      field("标签", tagWrap),
-      field("权重", weightInput, { hint: "数字越大越靠前" }),
+      field(t("friends.labelTags"), tagWrap),
+      field(t("friends.labelWeight"), weightInput, { hint: t("friends.weightHint") }),
     ),
-    el("label", { class: "chk-row" }, enabledInput, "启用该友链（关闭后前台不显示）"),
+    el("label", { class: "chk-row" }, enabledInput, t("friends.enabledLabel")),
     applyBox,
   );
 
   const read = () => {
     const title = titleInput.value.trim();
     const siteurl = siteInput.value.trim();
-    if (!title) throw new Error("请填写站点名称");
-    if (!siteurl) throw new Error("请填写站点地址");
-    if (!/^https?:\/\//i.test(siteurl)) throw new Error("站点地址需要以 http:// 或 https:// 开头");
+    if (!title) throw new Error(t("friends.titleRequired"));
+    if (!siteurl) throw new Error(t("friends.siteUrlRequired"));
+    if (!/^https?:\/\//i.test(siteurl)) throw new Error(t("friends.siteUrlInvalid"));
     return {
       title,
       imgurl: imgInput.value.trim(),
@@ -287,13 +288,13 @@ function friendForm(initial = {}) {
 async function createFriend(rerender) {
   const form = friendForm({});
   modal({
-    title: "新增友链",
+    title: t("friends.addTitle"),
     wide: true,
     content: form.body,
     actions: [
-      { label: "取消", class: "ghost", onClick: () => {} },
+      { label: t("common.cancel"), class: "ghost", onClick: () => {} },
       {
-        label: "添加",
+        label: t("friends.add"),
         class: "primary",
         onClick: async () => {
           let value;
@@ -311,7 +312,7 @@ async function createFriend(rerender) {
           } catch (error) {
             throw new Error(errorText(error));
           }
-          toast("已添加友链", "success");
+          toast(t("friends.added"), "success");
           await rerender();
         },
       },
@@ -322,13 +323,13 @@ async function createFriend(rerender) {
 async function editFriend(item, rerender) {
   const form = friendForm(item.data);
   modal({
-    title: `编辑友链 · ${item.data.title || ""}`,
+    title: t("friends.editTitle", { name: item.data.title || "" }),
     wide: true,
     content: form.body,
     actions: [
-      { label: "取消", class: "ghost", onClick: () => {} },
+      { label: t("common.cancel"), class: "ghost", onClick: () => {} },
       {
-        label: "保存",
+        label: t("friends.save"),
         class: "primary",
         onClick: async () => {
           let next;
@@ -343,7 +344,7 @@ async function editFriend(item, rerender) {
               JSON.stringify(item.data[key] ?? null) !== JSON.stringify(next[key] ?? null),
           );
           if (!changed.length) {
-            toast("没有改动", "info", 1500);
+            toast(t("friends.noChanges"), "info", 1500);
             return false;
           }
           try {
@@ -356,7 +357,7 @@ async function editFriend(item, rerender) {
           } catch (error) {
             throw new Error(errorText(error));
           }
-          toast("友链已更新", "success");
+          toast(t("friends.updated"), "success");
           await rerender();
         },
       },
@@ -366,9 +367,9 @@ async function editFriend(item, rerender) {
 
 async function removeFriend(item, rerender) {
   const ok = await confirmDialog({
-    title: "删除友链",
-    message: `确定删除「${item.data.title || "未命名"}」吗？删除后可通过 git 或备份恢复。`,
-    confirmText: "删除",
+    title: t("friends.deleteTitle"),
+    message: t("friends.deleteConfirm", { name: item.data.title || t("friends.unnamed") }),
+    confirmText: t("friends.delete"),
     danger: true,
   });
   if (!ok) return;
@@ -377,7 +378,7 @@ async function removeFriend(item, rerender) {
       method: "POST",
       body: { file: FILE, exportName: EXPORT, path: [], index: item.index },
     });
-    toast("已删除", "success");
+    toast(t("friends.deleted"), "success");
     await rerender();
   } catch (error) {
     toast(errorText(error), "error", 6000);
@@ -402,7 +403,7 @@ async function toggleFriend(item, enabled, rerender) {
   try {
     await writeField(item.index, "enabled", enabled);
     item.data.enabled = enabled;
-    toast(enabled ? "已启用" : "已停用", "success", 1400);
+    toast(enabled ? t("friends.enabled") : t("friends.disabled"), "success", 1400);
     await rerender();
   } catch (error) {
     toast(errorText(error), "error", 6000);
@@ -449,7 +450,7 @@ function renderCard(item, rerender) {
       el(
         "div",
         { class: "friend-head-main" },
-        el("div", { class: "friend-name truncate" }, data.title || "未命名站点"),
+        el("div", { class: "friend-name truncate" }, data.title || t("friends.unnamedSite")),
         el(
           "a",
           {
@@ -459,47 +460,52 @@ function renderCard(item, rerender) {
             rel: "noreferrer",
             title: data.siteurl || "",
           },
-          String(data.siteurl || "未填写网址").replace(/^https?:\/\//i, ""),
+          String(data.siteurl || t("friends.noUrl")).replace(/^https?:\/\//i, ""),
         ),
       ),
       state.canWrite
-        ? el("label", { class: "chk-row", title: enabled ? "点击停用" : "点击启用" },
+        ? el("label", { class: "chk-row", title: enabled ? t("friends.clickToDisable") : t("friends.clickToEnable") },
             el("input", {
               type: "checkbox",
               checked: enabled,
               onchange: (event) => toggleFriend(item, event.target.checked, rerender),
             }),
           )
-        : badge(enabled ? "已启用" : "已停用", enabled ? "green" : "gray"),
+        : badge(enabled ? t("friends.enabled") : t("friends.disabled"), enabled ? "green" : "gray"),
     ),
-    data.desc ? el("div", { class: "friend-desc" }, data.desc) : el("div", { class: "tiny faint" }, "暂无描述"),
+    data.desc ? el("div", { class: "friend-desc" }, data.desc) : el("div", { class: "tiny faint" }, t("friends.noDesc")),
     el(
       "div",
       { class: "friend-tags" },
       (data.tags || []).map((tag) => badge(String(tag), "blue")),
-      el("span", { class: "friend-weight" }, `权重 ${data.weight ?? "-"}`),
+      el("span", { class: "friend-weight" }, t("friends.weightValue", { weight: data.weight ?? "-" })),
     ),
     state.canWrite
       ? el(
           "div",
           { class: "friend-foot" },
-          el("button", { class: "btn xs", onclick: () => editFriend(item, rerender) }, "编辑"),
-          el("button", { class: "btn xs ghost", title: "上移", onclick: () => moveFriend(item, -1, rerender) }, "↑"),
-          el("button", { class: "btn xs ghost", title: "下移", onclick: () => moveFriend(item, 1, rerender) }, "↓"),
+          el("button", { class: "btn xs", onclick: () => editFriend(item, rerender) }, t("friends.edit")),
+          el("button", { class: "btn xs ghost", title: t("friends.moveUp"), onclick: () => moveFriend(item, -1, rerender) }, "↑"),
+          el("button", { class: "btn xs ghost", title: t("friends.moveDown"), onclick: () => moveFriend(item, 1, rerender) }, "↓"),
           el("div", { class: "spacer" }),
           el(
             "button",
             {
               class: "btn xs ghost",
-              title: "复制站点信息",
+              title: t("friends.copySiteInfo"),
               onclick: () =>
                 copyText(
-                  `名称：${data.title || ""}\n网址：${data.siteurl || ""}\n头像：${data.imgurl || ""}\n描述：${data.desc || ""}`,
+                  t("friends.copyInfo", {
+                    title: data.title || "",
+                    url: data.siteurl || "",
+                    imgurl: data.imgurl || "",
+                    desc: data.desc || "",
+                  }),
                 ),
             },
-            "复制",
+            t("friends.copy"),
           ),
-          el("button", { class: "btn xs ghost danger", title: "删除", onclick: () => removeFriend(item, rerender) }, "删除"),
+          el("button", { class: "btn xs ghost danger", title: t("friends.delete"), onclick: () => removeFriend(item, rerender) }, t("friends.delete")),
         )
       : null,
   );
@@ -511,13 +517,13 @@ function renderPageSettings(rerender) {
     return el(
       "div",
       { class: "card" },
-      el("div", { class: "card-title" }, el("h2", {}, "友链页面设置")),
-      el("div", { class: "tiny faint" }, `当前主题的 ${FILE} 里没有 friendsPageConfig 导出，可通过「配置中心 → 源码」编辑。`),
+      el("div", { class: "card-title" }, el("h2", {}, t("friends.pageSettingsTitle"))),
+      el("div", { class: "tiny faint" }, t("friends.pageConfigMissing", { file: FILE })),
     );
   }
   const cfg = state.pageConfig;
-  const titleInput = el("input", { type: "text", value: cfg.title || "", placeholder: "留空使用主题默认标题" });
-  const descInput = el("input", { type: "text", value: cfg.description || "", placeholder: "留空使用主题默认描述" });
+  const titleInput = el("input", { type: "text", value: cfg.title || "", placeholder: t("friends.pageTitlePlaceholder") });
+  const descInput = el("input", { type: "text", value: cfg.description || "", placeholder: t("friends.pageDescPlaceholder") });
   const customInput = el("input", { type: "checkbox", checked: cfg.showCustomContent !== false });
   const commentInput = el("input", { type: "checkbox", checked: cfg.showComment !== false });
   const randomInput = el("input", { type: "checkbox", checked: cfg.randomizeSort === true });
@@ -530,7 +536,7 @@ function renderPageSettings(rerender) {
         body: { file: FILE, exportName: PAGE_EXPORT, path: [key], value },
       });
       cfg[key] = value;
-      toast("已保存", "success", 1400);
+      toast(t("friends.saved"), "success", 1400);
       await rerender();
     } catch (error) {
       toast(errorText(error), "error", 6000);
@@ -542,30 +548,30 @@ function renderPageSettings(rerender) {
   return el(
     "div",
     { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, "友链页面设置"), el("span", { class: "tiny faint" }, "对应 friendsPageConfig")),
+    el("div", { class: "card-title" }, el("h2", {}, t("friends.pageSettingsTitle")), el("span", { class: "tiny faint" }, t("friends.pageConfigKeyHint"))),
     el(
       "div",
       { class: "form-grid" },
       el(
         "div",
         { class: "form-row" },
-        field("页面标题", titleInput, { hint: "留空使用 i18n 默认" }),
-        field("页面描述", descInput, { hint: "留空使用 i18n 默认" }),
+        field(t("friends.pageTitleLabel"), titleInput, { hint: t("friends.i18nDefaultHint") }),
+        field(t("friends.pageDescLabel"), descInput, { hint: t("friends.i18nDefaultHint") }),
       ),
       state.canWrite
         ? el(
             "div",
             { class: "row wrap" },
-            el("button", { class: "btn sm primary", onclick: (event) => save(event.currentTarget, "title", titleInput.value.trim()) }, "保存标题"),
-            el("button", { class: "btn sm", onclick: (event) => save(event.currentTarget, "description", descInput.value.trim()) }, "保存描述"),
+            el("button", { class: "btn sm primary", onclick: (event) => save(event.currentTarget, "title", titleInput.value.trim()) }, t("friends.saveTitle")),
+            el("button", { class: "btn sm", onclick: (event) => save(event.currentTarget, "description", descInput.value.trim()) }, t("friends.saveDesc")),
           )
         : null,
       el(
         "div",
         { class: "row wrap" },
-        el("label", { class: "chk-row" }, customInput, "显示底部自定义内容（friends.mdx）"),
-        el("label", { class: "chk-row" }, commentInput, "显示评论区"),
-        el("label", { class: "chk-row" }, randomInput, "随机排序（忽略权重）"),
+        el("label", { class: "chk-row" }, customInput, t("friends.showCustomContent")),
+        el("label", { class: "chk-row" }, commentInput, t("friends.showComment")),
+        el("label", { class: "chk-row" }, randomInput, t("friends.randomizeSort")),
       ),
       state.canWrite
         ? el(
@@ -574,18 +580,18 @@ function renderPageSettings(rerender) {
             el("button", {
               class: "btn sm",
               onclick: (event) => save(event.currentTarget, "showCustomContent", customInput.checked),
-            }, "保存显示设置"),
+            }, t("friends.saveDisplay")),
             el("button", {
               class: "btn sm",
               onclick: (event) => save(event.currentTarget, "showComment", commentInput.checked),
-            }, "保存评论开关"),
+            }, t("friends.saveComment")),
             el("button", {
               class: "btn sm",
               onclick: (event) => save(event.currentTarget, "randomizeSort", randomInput.checked),
-            }, "保存排序方式"),
-            el("button", { class: "btn sm ghost", onclick: openSpecEditor }, "编辑友链页说明"),
+            }, t("friends.saveSort")),
+            el("button", { class: "btn sm ghost", onclick: openSpecEditor }, t("friends.editSpecButton")),
           )
-        : el("div", { class: "tiny faint" }, "当前为只读模式，无法修改。"),
+        : el("div", { class: "tiny faint" }, t("friends.readOnlyInline")),
     ),
   );
 }
@@ -604,19 +610,19 @@ async function openSpecEditor() {
   const textarea = el("textarea", { class: "mono", rows: 16, style: { fontSize: "12.5px" } });
   textarea.value = content;
   modal({
-    title: "编辑友链页说明（friends.mdx）",
+    title: t("friends.editSpecTitle"),
     wide: true,
     content: el(
       "div",
       { class: "col", style: { gap: "8px" } },
       el("div", { class: "tiny faint mono" }, SPEC_PATH),
       textarea,
-      el("div", { class: "tiny faint" }, "这里写的内容会显示在友链页面底部（需开启 friendsPageConfig.showCustomContent）"),
+      el("div", { class: "tiny faint" }, t("friends.editSpecHint")),
     ),
     actions: [
-      { label: "取消", class: "ghost", onClick: () => {} },
+      { label: t("common.cancel"), class: "ghost", onClick: () => {} },
       {
-        label: "保存",
+        label: t("friends.save"),
         class: "primary",
         onClick: async () => {
           try {
@@ -627,7 +633,7 @@ async function openSpecEditor() {
           } catch (error) {
             throw new Error(errorText(error));
           }
-          toast("友链页说明已保存", "success");
+          toast(t("friends.specSaved"), "success");
         },
       },
     ],
@@ -657,8 +663,8 @@ export async function mount(view, ctx) {
     if (!state.hasFile) {
       body.appendChild(
         el("div", { class: "card" },
-          el("div", { class: "card-title" }, el("h2", {}, "未找到友链配置")),
-          el("div", { class: "warn-box" }, `当前博客的 src/config 下没有 ${FILE}，或该文件语法异常。请确认主题完整性，或到「配置中心 → 源码」检查。`),
+          el("div", { class: "card-title" }, el("h2", {}, t("friends.missingConfigTitle"))),
+          el("div", { class: "warn-box" }, t("friends.missingConfigDesc", { file: FILE })),
         ),
       );
       return;
@@ -667,7 +673,7 @@ export async function mount(view, ctx) {
     const list = filteredItems();
     const enabledCount = state.items.filter((item) => item.data.enabled !== false).length;
 
-    const searchInput = el("input", { type: "text", placeholder: "搜索名称 / 描述 / 网址 / 标签", value: state.query });
+    const searchInput = el("input", { type: "text", placeholder: t("friends.searchPlaceholder"), value: state.query });
     searchInput.addEventListener(
       "input",
       debounce(() => {
@@ -678,26 +684,30 @@ export async function mount(view, ctx) {
     const filterSelect = el(
       "select",
       { onchange: (event) => { state.filter = event.target.value; paint(); } },
-      el("option", { value: "all" }, "全部状态"),
-      el("option", { value: "enabled" }, "已启用"),
-      el("option", { value: "disabled" }, "已停用"),
+      el("option", { value: "all" }, t("friends.allStatus")),
+      el("option", { value: "enabled" }, t("friends.enabled")),
+      el("option", { value: "disabled" }, t("friends.disabled")),
     );
     filterSelect.value = state.filter;
     const tagSelect = el(
       "select",
       { onchange: (event) => { state.tag = event.target.value; paint(); } },
-      el("option", { value: "" }, "全部标签"),
+      el("option", { value: "" }, t("friends.allTags")),
       allTags().map((tag) => el("option", { value: tag }, tag)),
     );
     tagSelect.value = state.tag;
     const sortSelect = el(
       "select",
       { onchange: (event) => { state.sort = event.target.value; paint(); } },
-      el("option", { value: "file" }, "按文件顺序"),
-      el("option", { value: "weight" }, "按权重排序"),
-      el("option", { value: "title" }, "按名称排序"),
+      el("option", { value: "file" }, t("friends.sortFile")),
+      el("option", { value: "weight" }, t("friends.sortWeight")),
+      el("option", { value: "title" }, t("friends.sortTitle")),
     );
     sortSelect.value = state.sort;
+
+    const filtered = Boolean(state.query || state.filter !== "all" || state.tag);
+    const summaryParams = { total: state.items.length, enabled: enabledCount, file: FILE };
+    if (filtered) summaryParams.filtered = list.length;
 
     body.appendChild(
       el("div", { class: "card", style: { padding: "12px 14px" } },
@@ -707,14 +717,14 @@ export async function mount(view, ctx) {
           tagSelect,
           sortSelect,
           el("div", { class: "spacer" }),
-          state.canWrite ? el("button", { class: "btn primary", onclick: () => createFriend(rerender) }, "＋ 新增友链") : null,
-          el("button", { class: "btn ghost", onclick: () => rerender() }, "刷新"),
-          el("button", { class: "btn ghost", onclick: openSpecEditor }, "友链页说明"),
+          state.canWrite ? el("button", { class: "btn primary", onclick: () => createFriend(rerender) }, t("friends.addButton")) : null,
+          el("button", { class: "btn ghost", onclick: () => rerender() }, t("friends.refresh")),
+          el("button", { class: "btn ghost", onclick: openSpecEditor }, t("friends.specButton")),
         ),
         el("div", { class: "tiny faint", style: { marginTop: "8px" } },
-          `共 ${state.items.length} 条友链，已启用 ${enabledCount} 条${state.query || state.filter !== "all" || state.tag ? `，当前筛选出 ${list.length} 条` : ""}；数据写入 src/config/${FILE}，会自动备份并做语法校验。`,
+          t(filtered ? "friends.summaryFiltered" : "friends.summary", summaryParams),
         ),
-        state.canWrite ? null : el("div", { class: "hint-box tiny", style: { marginTop: "8px" } }, "当前为远程只读模式，只能查看，无法修改友链。"),
+        state.canWrite ? null : el("div", { class: "hint-box tiny", style: { marginTop: "8px" } }, t("friends.readOnlyBanner")),
       ),
     );
 
@@ -724,8 +734,8 @@ export async function mount(view, ctx) {
         el("div", { class: "card" },
           emptyState(
             state.items.length
-              ? "没有符合条件的友链，试试调整搜索或筛选"
-              : "还没有友链，点击「＋ 新增友链」添加第一条",
+              ? t("friends.emptyFiltered")
+              : t("friends.emptyAll"),
           ),
         ),
       );

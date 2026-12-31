@@ -1,4 +1,5 @@
 import { api } from "../api.js";
+import { t } from "../i18n.js";
 import {
   el,
   clear,
@@ -19,9 +20,30 @@ const state = {
 };
 
 const META = {
-  dynamic: { label: "说说（动态）", desc: "src/content/dynamic，一句话动态、碎碎念" },
-  changelog: { label: "更新日志", desc: "src/content/changelog，站点版本更新记录" },
-  spec: { label: "固定页面", desc: "src/content/spec，关于页 / 友链页等正文" },
+  dynamic: {
+    get label() {
+      return t("collections.metaDynamicLabel");
+    },
+    get desc() {
+      return t("collections.metaDynamicDesc");
+    },
+  },
+  changelog: {
+    get label() {
+      return t("collections.metaChangelogLabel");
+    },
+    get desc() {
+      return t("collections.metaChangelogDesc");
+    },
+  },
+  spec: {
+    get label() {
+      return t("collections.metaSpecLabel");
+    },
+    get desc() {
+      return t("collections.metaSpecDesc");
+    },
+  },
 };
 
 function toLocalInput(value) {
@@ -36,13 +58,13 @@ function toLocalInput(value) {
 
 async function load(ctx, view) {
   const body = document.getElementById("colBody");
-  body.replaceChildren(loadingState("加载中…"));
+  body.replaceChildren(loadingState(t("collections.loading")));
   const result = await api(`/collections/${state.active}`);
   state.items = result.items;
   clear(body);
 
   if (!state.items.length) {
-    body.appendChild(emptyState("暂无内容，点击右上角新建"));
+    body.appendChild(emptyState(t("collections.empty")));
     return;
   }
 
@@ -55,10 +77,10 @@ async function load(ctx, view) {
       el(
         "tr",
         {},
-        el("th", {}, "内容"),
-        el("th", {}, "字段"),
-        el("th", {}, "时间"),
-        el("th", { class: "right" }, "操作"),
+        el("th", {}, t("collections.colContent")),
+        el("th", {}, t("collections.colFields")),
+        el("th", {}, t("collections.colTime")),
+        el("th", { class: "right" }, t("collections.colActions")),
       ),
     ),
     el(
@@ -94,16 +116,16 @@ async function load(ctx, view) {
           el(
             "td",
             { class: "actions" },
-            el("button", { class: "btn xs", onclick: () => openEditor(ctx, view, item) }, "编辑"),
+            el("button", { class: "btn xs", onclick: () => openEditor(ctx, view, item) }, t("collections.edit")),
             el(
               "button",
               {
                 class: "btn xs danger",
                 onclick: async () => {
                   const ok = await confirmDialog({
-                    title: "删除内容",
-                    message: `确定删除 ${item.shortPath} 吗？此操作直接删除文件（可先用备份恢复）。`,
-                    confirmText: "删除",
+                    title: t("collections.deleteTitle"),
+                    message: t("collections.deleteMessage", { path: item.shortPath }),
+                    confirmText: t("collections.delete"),
                     danger: true,
                   });
                   if (!ok) return;
@@ -111,11 +133,11 @@ async function load(ctx, view) {
                     method: "DELETE",
                     query: { path: item.relPath },
                   });
-                  toast("已删除", "success");
+                  toast(t("collections.deleted"), "success");
                   load(ctx, view);
                 },
               },
-              "删除",
+              t("collections.delete"),
             ),
           ),
         ),
@@ -134,7 +156,7 @@ function buildFields(name, data) {
   } else if (name === "changelog") {
     controls.version = el("input", { type: "text", value: data?.version || "" });
     controls.date = el("input", { type: "datetime-local", value: toLocalInput(data?.date) });
-    controls.time = el("input", { type: "text", value: data?.time || "", placeholder: "可选，例如 12:30" });
+    controls.time = el("input", { type: "text", value: data?.time || "", placeholder: t("collections.timePlaceholder") });
     controls.type = el(
       "select",
       {},
@@ -160,18 +182,21 @@ function openEditor(ctx, view, item) {
   const fileNameInput = el("input", {
     type: "text",
     value: item?.shortPath || "",
-    placeholder: state.active === "changelog" ? "例如 v210.md" : "留空自动按时间命名",
+    placeholder:
+      state.active === "changelog"
+        ? t("collections.fileNamePlaceholderChangelog")
+        : t("collections.fileNamePlaceholder"),
   });
 
   const rows = [];
   if (state.active === "dynamic") {
-    rows.push(field("发布时间 published", controls.published, { required: true }));
+    rows.push(field(t("collections.fieldPublished"), controls.published, { required: true }));
     rows.push(
       el(
         "div",
         { class: "row wrap", style: { gap: "16px" } },
-        field("地点 location", controls.location),
-        el("label", { class: "chk-row" }, controls.pinned, "置顶"),
+        field(t("collections.fieldLocation"), controls.location),
+        el("label", { class: "chk-row" }, controls.pinned, t("collections.pinned")),
       ),
     );
   } else if (state.active === "changelog") {
@@ -179,32 +204,32 @@ function openEditor(ctx, view, item) {
       el(
         "div",
         { class: "form-row" },
-        field("版本 version", controls.version, { required: true }),
-        field("日期 date", controls.date, { required: true }),
+        field(t("collections.fieldVersion"), controls.version, { required: true }),
+        field(t("collections.fieldDate"), controls.date, { required: true }),
       ),
     );
     rows.push(
       el(
         "div",
         { class: "form-row" },
-        field("类型 type", controls.type, { required: true }),
-        field("时间 time", controls.time),
+        field(t("collections.fieldType"), controls.type, { required: true }),
+        field(t("collections.fieldTime"), controls.time),
       ),
     );
-    rows.push(field("说明 description", controls.description, { required: true }));
+    rows.push(field(t("collections.fieldDescription"), controls.description, { required: true }));
   }
-  if (isNew) rows.push(field("文件名", fileNameInput));
+  if (isNew) rows.push(field(t("collections.fieldFileName"), fileNameInput));
 
-  rows.push(field("正文（Markdown）", contentArea));
+  rows.push(field(t("collections.fieldBody"), contentArea));
 
   modal({
-    title: `${isNew ? "新建" : "编辑"}${META[state.active].label}`,
+    title: t(isNew ? "collections.newTitle" : "collections.editTitle", { name: META[state.active].label }),
     wide: true,
     content: el("div", { class: "form-grid" }, rows),
     actions: [
-      { label: "取消", class: "ghost" },
+      { label: t("collections.cancel"), class: "ghost" },
       {
-        label: "保存",
+        label: t("collections.save"),
         class: "primary",
         onClick: async () => {
           const payload = {};
@@ -230,7 +255,7 @@ function openEditor(ctx, view, item) {
                 body: { relPath: item.relPath, data: payload, content: contentArea.value },
               });
             }
-            toast("已保存", "success");
+            toast(t("collections.saved"), "success");
             load(ctx, view);
           } catch (error) {
             toast(error.message, "error", 5000);
@@ -259,12 +284,12 @@ export async function mount(view, ctx) {
               method: "POST",
               body: { path: `src/content/${state.active}` },
             });
-            toast("已打开文件夹", "success");
+            toast(t("collections.folderOpened"), "success");
           },
         },
-        "打开目录",
+        t("collections.openFolder"),
       ),
-      el("button", { class: "btn primary", onclick: () => openEditor(ctx, view) }, "＋ 新建"),
+      el("button", { class: "btn primary", onclick: () => openEditor(ctx, view) }, t("collections.newButton")),
     ),
   );
 

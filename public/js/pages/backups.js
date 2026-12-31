@@ -1,4 +1,5 @@
 import { api } from "../api.js";
+import { t } from "../i18n.js";
 import {
   el,
   clear,
@@ -18,7 +19,7 @@ const state = { items: [], summary: null };
 
 async function load(view, ctx) {
   const body = document.getElementById("backupBody");
-  body.replaceChildren(loadingState("读取备份…"));
+  body.replaceChildren(loadingState(t("backups.loading")));
   const result = await api("/backups");
   state.items = result.items;
   state.summary = result.summary;
@@ -31,12 +32,12 @@ async function load(view, ctx) {
       el(
         "div",
         { class: "grid cols-3" },
-        statTile("备份份数", result.summary.count, "保留所有手动快照"),
-        statTile("占用空间", fmtBytes(result.summary.totalSize), "数据目录 data/backups"),
+        statTile(t("backups.countLabel"), result.summary.count, t("backups.countHint")),
+        statTile(t("backups.sizeLabel"), fmtBytes(result.summary.totalSize), t("backups.sizeHint")),
         statTile(
-          "最近备份",
+          t("backups.latestLabel"),
           result.summary.latest ? fmtDate(result.summary.latest.createdAt) : "—",
-          result.summary.latest ? result.summary.latest.label : "还没有备份",
+          result.summary.latest ? result.summary.latest.label : t("backups.noBackups"),
           "green",
         ),
       ),
@@ -44,7 +45,7 @@ async function load(view, ctx) {
   }
 
   if (!state.items.length) {
-    body.appendChild(emptyState("还没有备份，点击上方「立即备份」创建第一份快照"));
+    body.appendChild(emptyState(t("backups.empty")));
     return;
   }
 
@@ -57,11 +58,11 @@ async function load(view, ctx) {
       el(
         "tr",
         {},
-        el("th", {}, "备份 ID"),
-        el("th", {}, "说明"),
-        el("th", {}, "内容"),
-        el("th", {}, "大小"),
-        el("th", { class: "right" }, "操作"),
+        el("th", {}, t("backups.colId")),
+        el("th", {}, t("backups.colLabel")),
+        el("th", {}, t("backups.colContents")),
+        el("th", {}, t("backups.colSize")),
+        el("th", { class: "right" }, t("backups.colActions")),
       ),
     ),
     el(
@@ -87,22 +88,22 @@ async function load(view, ctx) {
           el(
             "td",
             { class: "actions" },
-            el("button", { class: "btn xs ghost", onclick: () => showDetail(item) }, "详情"),
+            el("button", { class: "btn xs ghost", onclick: () => showDetail(item) }, t("backups.detailBtn")),
             el(
               "button",
               {
                 class: "btn xs",
                 onclick: async () => {
                   const ok = await confirmDialog({
-                    title: "恢复备份",
-                    message: `将用 ${item.id} 覆盖当前的 posts、dynamic、changelog、spec 与 src/config。恢复前会自动生成一份「恢复前备份」，可再次回滚。确定继续？`,
-                    confirmText: "覆盖恢复",
+                    title: t("backups.restoreTitle"),
+                    message: t("backups.restoreConfirm", { id: item.id }),
+                    confirmText: t("backups.restoreConfirmText"),
                     danger: true,
                   });
                   if (!ok) return;
                   try {
                     const result = await api("/backups/restore", { method: "POST", body: { id: item.id } });
-                    toast(`已恢复 ${result.restored.length} 个目录/文件`, "success");
+                    toast(t("backups.restored", { count: result.restored.length }), "success");
                     await load(view, ctx);
                     await ctx.refreshShell();
                   } catch (error) {
@@ -110,7 +111,7 @@ async function load(view, ctx) {
                   }
                 },
               },
-              "恢复",
+              t("backups.restoreBtn"),
             ),
             el(
               "button",
@@ -118,18 +119,18 @@ async function load(view, ctx) {
                 class: "btn xs danger",
                 onclick: async () => {
                   const ok = await confirmDialog({
-                    title: "删除备份",
-                    message: `确定删除备份 ${item.id}？此操作不可撤销。`,
-                    confirmText: "删除",
+                    title: t("backups.deleteTitle"),
+                    message: t("backups.deleteConfirm", { id: item.id }),
+                    confirmText: t("backups.deleteBtn"),
                     danger: true,
                   });
                   if (!ok) return;
                   await api(`/backups/${item.id}`, { method: "DELETE" });
-                  toast("已删除备份", "success");
+                  toast(t("backups.deleted"), "success");
                   await load(view, ctx);
                 },
               },
-              "删除",
+              t("backups.deleteBtn"),
             ),
           ),
         ),
@@ -141,48 +142,48 @@ async function load(view, ctx) {
 
 function showDetail(item) {
   modal({
-    title: `备份 ${item.id}`,
+    title: t("backups.detailTitle", { id: item.id }),
     content: el(
       "div",
       {},
       el(
         "dl",
         { class: "kv" },
-        el("dt", {}, "创建时间"), el("dd", {}, fmtDate(item.createdAt)),
-        el("dt", {}, "博客路径"), el("dd", { class: "mono tiny" }, item.blogRoot),
-        el("dt", {}, "体积"), el("dd", {}, fmtBytes(item.size)),
+        el("dt", {}, t("backups.createdAt")), el("dd", {}, fmtDate(item.createdAt)),
+        el("dt", {}, t("backups.blogPath")), el("dd", { class: "mono tiny" }, item.blogRoot),
+        el("dt", {}, t("backups.size")), el("dd", {}, fmtBytes(item.size)),
       ),
-      el("div", { class: "card-title", style: { marginTop: "14px" } }, el("h2", {}, "包含项")),
+      el("div", { class: "card-title", style: { marginTop: "14px" } }, el("h2", {}, t("backups.included"))),
       el("pre", { class: "codeblock" }, item.items.join("\n")),
     ),
   });
 }
 
 export async function mount(view, ctx) {
-  const labelInput = el("input", { type: "text", placeholder: "例如：发布 v2.1 前快照" });
+  const labelInput = el("input", { type: "text", placeholder: t("backups.labelPlaceholder") });
 
   view.appendChild(
     el(
       "div",
       { class: "card", style: { marginBottom: "14px" } },
-      el("div", { class: "card-title" }, el("h2", {}, "创建快照")),
+      el("div", { class: "card-title" }, el("h2", {}, t("backups.createTitle"))),
       el(
         "div",
         { class: "row wrap" },
-        el("div", { style: { minWidth: "260px", flex: "1" } }, field("备份说明", labelInput)),
+        el("div", { style: { minWidth: "260px", flex: "1" } }, field(t("backups.labelField"), labelInput)),
         el(
           "button",
           {
             class: "btn primary",
             style: { marginTop: "18px" },
             onclick: async () => {
-              toast("正在打包内容与配置…", "info");
+              toast(t("backups.packing"), "info");
               try {
                 const result = await api("/backups", {
                   method: "POST",
-                  body: { label: labelInput.value.trim() || "手动备份" },
+                  body: { label: labelInput.value.trim() || t("backups.manualBackup") },
                 });
-                toast(`备份完成：${result.id}`, "success");
+                toast(t("backups.complete", { id: result.id }), "success");
                 labelInput.value = "";
                 await load(view, ctx);
                 await ctx.refreshShell();
@@ -191,7 +192,7 @@ export async function mount(view, ctx) {
               }
             },
           },
-          "立即备份",
+          t("backups.backupNow"),
         ),
         el(
           "button",
@@ -202,19 +203,19 @@ export async function mount(view, ctx) {
               await api("/open-folder", { method: "POST", body: {} });
             },
           },
-          "打开博客目录",
+          t("backups.openBlogDir"),
         ),
       ),
       el(
         "div",
         { class: "hint-box", style: { marginTop: "10px" } },
-        "快照会复制 src/content/{posts,dynamic,changelog,spec}、src/config、astro.config.mjs、package.json、_frontmatter.json 到软件数据目录，不写入博客仓库，也不会被 git 提交。",
+        t("backups.hint"),
       ),
     ),
   );
 
   view.appendChild(el("div", { id: "backupSummary", style: { marginBottom: "14px" } }));
-  view.appendChild(el("div", { id: "backupBody" }, loadingState("读取备份…")));
+  view.appendChild(el("div", { id: "backupBody" }, loadingState(t("backups.loading"))));
 
   const trashBox = el("div", { class: "card", style: { marginTop: "14px" } });
   let trashItems = [];
@@ -227,16 +228,16 @@ export async function mount(view, ctx) {
       onclick: async () => {
         const count = trashItems.length;
         const ok = await confirmDialog({
-          title: "清空回收站",
-          message: `将永久删除回收站中的 ${count} 篇文章，删除后无法恢复。确定继续？`,
-          confirmText: "清空回收站",
+          title: t("backups.clearTrashTitle"),
+          message: t("backups.clearTrashConfirm", { count }),
+          confirmText: t("backups.clearTrashBtn"),
           danger: true,
         });
         if (!ok) return;
         clearTrashButton.disabled = true;
         try {
           const result = await api("/posts/trash/clear", { method: "POST", body: {} });
-          toast(`已清空回收站（${result.removed} 篇）`, "success");
+          toast(t("backups.trashCleared", { count: result.removed }), "success");
           await loadTrash();
         } catch (error) {
           toast(error.message, "error", 6000);
@@ -244,13 +245,13 @@ export async function mount(view, ctx) {
         }
       },
     },
-    "清空回收站",
+    t("backups.clearTrashBtn"),
   );
   trashBox.appendChild(
     el(
       "div",
       { class: "card-title" },
-      el("h2", {}, "文章回收站"),
+      el("h2", {}, t("backups.trashTitle")),
       el("div", { class: "row", style: { gap: "8px" } }, trashCount, clearTrashButton),
     ),
   );
@@ -262,10 +263,10 @@ export async function mount(view, ctx) {
     const result = await api("/posts/trash");
     trashItems = result.items || [];
     clear(trashBody);
-    trashCount.textContent = trashItems.length ? `共 ${trashItems.length} 篇` : "";
+    trashCount.textContent = trashItems.length ? t("backups.trashCount", { count: trashItems.length }) : "";
     clearTrashButton.disabled = trashItems.length === 0;
     if (!trashItems.length) {
-      trashBody.appendChild(emptyState("回收站是空的"));
+      trashBody.appendChild(emptyState(t("backups.trashEmpty")));
       return;
     }
     for (const item of trashItems) {
@@ -279,7 +280,7 @@ export async function mount(view, ctx) {
                 method: "POST",
                 body: { relPath: item.relPath, target: item.target },
               });
-              toast("已恢复到原路径", "success");
+              toast(t("backups.restoredToOriginal"), "success");
               await loadTrash();
               await ctx.refreshShell();
             } catch (error) {
@@ -287,7 +288,7 @@ export async function mount(view, ctx) {
             }
           },
         },
-        "恢复",
+        t("backups.restoreBtn"),
       );
       const deleteButton = el(
         "button",
@@ -295,9 +296,9 @@ export async function mount(view, ctx) {
           class: "btn xs danger",
           onclick: async () => {
             const ok = await confirmDialog({
-              title: "永久删除",
-              message: `确定永久删除「${item.relPath}」？此操作无法恢复。`,
-              confirmText: "永久删除",
+              title: t("backups.permanentDeleteTitle"),
+              message: t("backups.permanentDeleteConfirm", { path: item.relPath }),
+              confirmText: t("backups.permanentDeleteBtn"),
               danger: true,
             });
             if (!ok) return;
@@ -307,7 +308,7 @@ export async function mount(view, ctx) {
                 method: "POST",
                 body: { target: item.target },
               });
-              toast("已永久删除", "success");
+              toast(t("backups.permanentlyDeleted"), "success");
               await loadTrash();
             } catch (error) {
               toast(error.message, "error", 6000);
@@ -315,7 +316,7 @@ export async function mount(view, ctx) {
             }
           },
         },
-        "删除",
+        t("backups.deleteBtn"),
       );
       trashBody.appendChild(
         el(
@@ -324,7 +325,7 @@ export async function mount(view, ctx) {
           el(
             "div",
             { class: "trash-main" },
-            badge("已删除", "red"),
+            badge(t("backups.deletedBadge"), "red"),
             el("span", { class: "trash-path mono tiny" }, item.relPath),
           ),
           el("span", { class: "trash-date tiny faint" }, fmtDate(item.trashedAt)),

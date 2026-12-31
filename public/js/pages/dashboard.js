@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { el, statTile, fmtDate, badge, fmtBytes, emptyState } from "../ui.js";
+import { t } from "../i18n.js";
 
 function barList(items, max) {
   const top = items.slice(0, 6);
@@ -29,10 +30,10 @@ export async function mount(view, ctx) {
     el(
       "div",
       { class: "grid cols-4 stats-grid" },
-      statTile("文章总数", stats.total, `共 ${stats.words.toLocaleString()} 字`, "accent"),
-      statTile("草稿", stats.drafts, "draft: true，仅开发预览可见", stats.drafts ? "warn" : ""),
-      statTile("置顶 / 加密", `${stats.pinned} / ${stats.encrypted}`, "pinned 与 password 字段", ""),
-      statTile("说说 · 日志", `${collections.dynamic} · ${collections.changelog}`, "dynamic / changelog 集合", "green"),
+      statTile(t("dashboard.totalPosts"), stats.total, t("dashboard.totalWordsHint", { count: stats.words.toLocaleString() }), "accent"),
+      statTile(t("dashboard.drafts"), stats.drafts, t("dashboard.draftsHint"), stats.drafts ? "warn" : ""),
+      statTile(t("dashboard.pinnedEncrypted"), `${stats.pinned} / ${stats.encrypted}`, t("dashboard.pinnedEncryptedHint"), ""),
+      statTile(t("dashboard.collections"), `${collections.dynamic} · ${collections.changelog}`, t("dashboard.collectionsHint"), "green"),
     ),
   );
 
@@ -40,24 +41,39 @@ export async function mount(view, ctx) {
     el(
       "div",
       { class: "grid cols-4 stats-grid" },
-      statTile("待提交改动", git.initialized ? git.files.length : "—", git.initialized ? "git status 变更文件数" : "仓库未初始化", git.initialized && git.files.length ? "warn" : ""),
-      statTile("本地备份", backups.count, backups.latest ? `最近 ${fmtDate(backups.latest.createdAt)}` : "尚无备份", ""),
-      statTile("缺封面文章", stats.missingCover, "image 字段为空", stats.missingCover ? "warn" : ""),
-      statTile("解析异常", stats.broken, "frontmatter 无法解析", stats.broken ? "red" : ""),
+      statTile(
+        t("dashboard.pendingChanges"),
+        git.initialized ? git.files.length : "—",
+        git.initialized ? t("dashboard.pendingChangesHint") : t("dashboard.repoNotInitialized"),
+        git.initialized && git.files.length ? "warn" : "",
+      ),
+      statTile(
+        t("dashboard.localBackups"),
+        backups.count,
+        backups.latest ? t("dashboard.latestBackup", { date: fmtDate(backups.latest.createdAt) }) : t("dashboard.noBackups"),
+        "",
+      ),
+      statTile(t("dashboard.missingCover"), stats.missingCover, t("dashboard.missingCoverHint"), stats.missingCover ? "warn" : ""),
+      statTile(t("dashboard.broken"), stats.broken, t("dashboard.brokenHint"), stats.broken ? "red" : ""),
     ),
   );
+
+  const depsLabel = env.dependenciesInstalled ? t("dashboard.depsInstalled") : t("dashboard.depsMissing");
+  const deployLabel =
+    [env.deploy.vercel ? "Vercel" : null, env.deploy.cloudflare ? "Cloudflare" : null].filter(Boolean).join(" / ") ||
+    t("dashboard.deployNone");
 
   const quick = el(
     "div",
     { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, "快捷操作")),
+    el("div", { class: "card-title" }, el("h2", {}, t("dashboard.quickActions"))),
     el(
       "div",
       { class: "row wrap" },
-      el("button", { class: "btn primary", onclick: () => ctx.navigate("posts", { create: "1" }) }, "＋ 新建文章"),
-      el("button", { class: "btn", onclick: () => ctx.navigate("validate") }, "内容体检"),
-      el("button", { class: "btn", onclick: () => ctx.navigate("git") }, "提交并推送"),
-      el("button", { class: "btn", onclick: () => ctx.navigate("run") }, "本地预览"),
+      el("button", { class: "btn primary", onclick: () => ctx.navigate("posts", { create: "1" }) }, t("dashboard.newPost")),
+      el("button", { class: "btn", onclick: () => ctx.navigate("validate") }, t("dashboard.contentCheck")),
+      el("button", { class: "btn", onclick: () => ctx.navigate("git") }, t("dashboard.commitPush")),
+      el("button", { class: "btn", onclick: () => ctx.navigate("run") }, t("dashboard.localPreview")),
       el(
         "button",
         {
@@ -65,21 +81,24 @@ export async function mount(view, ctx) {
           onclick: async () => {
             try {
               await api("/open-folder", { method: "POST", body: {} });
-              ctx.toast("已在资源管理器中打开博客目录", "success");
+              ctx.toast(t("dashboard.folderOpened"), "success");
             } catch (error) {
               ctx.toast(error.message, "error");
             }
           },
         },
-        "打开博客目录",
+        t("dashboard.openBlogFolder"),
       ),
     ),
     el(
       "div",
       { class: "hint-box", style: { marginTop: "12px" } },
-      `当前博客：${env.blogRoot} · Astro ${String(env.astroVersion).replace("^", "")} · ${env.dependenciesInstalled ? "依赖已安装" : "尚未安装依赖"} · 部署配置：${
-        [env.deploy.vercel ? "Vercel" : null, env.deploy.cloudflare ? "Cloudflare" : null].filter(Boolean).join(" / ") || "未检测到"
-      }`,
+      t("dashboard.blogSummary", {
+        path: env.blogRoot,
+        version: String(env.astroVersion).replace("^", ""),
+        deps: depsLabel,
+        deploy: deployLabel,
+      }),
     ),
   );
 
@@ -89,8 +108,8 @@ export async function mount(view, ctx) {
     el(
       "div",
       { class: "card-title" },
-      el("h2", {}, "最近更新的文章"),
-      el("button", { class: "btn xs ghost", onclick: () => ctx.navigate("posts") }, "查看全部"),
+      el("h2", {}, t("dashboard.recentPosts")),
+      el("button", { class: "btn xs ghost", onclick: () => ctx.navigate("posts") }, t("dashboard.viewAll")),
     ),
     recent.length
       ? el(
@@ -105,28 +124,32 @@ export async function mount(view, ctx) {
                 el(
                   "div",
                   { class: "tiny faint truncate" },
-                  `${post.category || "未分类"} · ${post.tags.join(" / ") || "无标签"} · ${fmtDate(post.published)}`,
+                  t("dashboard.postMeta", {
+                    category: post.category || t("dashboard.uncategorized"),
+                    tags: post.tags.join(" / ") || t("dashboard.noTags"),
+                    date: fmtDate(post.published),
+                  }),
                 ),
               ),
-              post.draft ? badge("草稿", "warn") : null,
-              badge(`${post.words} 字`, "gray"),
+              post.draft ? badge(t("dashboard.draftBadge"), "warn") : null,
+              badge(t("dashboard.wordsCount", { count: post.words }), "gray"),
             ),
           ),
         )
-      : emptyState("还没有文章"),
+      : emptyState(t("dashboard.noPosts")),
   );
 
   const statsCard = el(
     "div",
     { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, "分类分布")),
-    stats.categories.length ? barList(stats.categories) : emptyState("暂无分类"),
-    el("div", { class: "card-title", style: { marginTop: "14px" } }, el("h2", {}, "标签 Top")),
+    el("div", { class: "card-title" }, el("h2", {}, t("dashboard.categoryDistribution"))),
+    stats.categories.length ? barList(stats.categories) : emptyState(t("dashboard.noCategories")),
+    el("div", { class: "card-title", style: { marginTop: "14px" } }, el("h2", {}, t("dashboard.topTags"))),
     el(
       "div",
       { class: "taglist" },
       stats.tags.slice(0, 14).map((tag) => badge(`${tag.name} ${tag.count}`, "blue")),
-      stats.tags.length === 0 ? emptyState("暂无标签") : null,
+      stats.tags.length === 0 ? emptyState(t("dashboard.noTagsEmpty")) : null,
     ),
   );
 
@@ -136,8 +159,8 @@ export async function mount(view, ctx) {
     el(
       "div",
       { class: "card-title" },
-      el("h2", {}, "Git 状态"),
-      el("button", { class: "btn xs ghost", onclick: () => ctx.navigate("git") }, "前往上传"),
+      el("h2", {}, t("dashboard.gitStatus")),
+      el("button", { class: "btn xs ghost", onclick: () => ctx.navigate("git") }, t("dashboard.goToPublish")),
     ),
     git.initialized
       ? el(
@@ -146,10 +169,13 @@ export async function mount(view, ctx) {
           el(
             "div",
             { class: "row wrap", style: { marginBottom: "10px" } },
-            badge(`分支 ${git.branch || "?"}`, "blue"),
-            badge(git.files.length ? `${git.files.length} 项未提交` : "工作区干净", git.files.length ? "warn" : "green"),
-            git.ahead ? badge(`领先 ${git.ahead}`, "warn") : null,
-            git.behind ? badge(`落后 ${git.behind}`, "red") : null,
+            badge(t("dashboard.branch", { branch: git.branch || "?" }), "blue"),
+            badge(
+              git.files.length ? t("dashboard.uncommitted", { count: git.files.length }) : t("dashboard.cleanWorkspace"),
+              git.files.length ? "warn" : "green",
+            ),
+            git.ahead ? badge(t("dashboard.ahead", { count: git.ahead }), "warn") : null,
+            git.behind ? badge(t("dashboard.behind", { count: git.behind }), "red") : null,
           ),
           git.lastCommit
             ? el(
@@ -158,7 +184,7 @@ export async function mount(view, ctx) {
                 `${git.lastCommit.hash} · ${git.lastCommit.author} · ${git.lastCommit.date}`,
                 el("div", { style: { color: "var(--text)", marginTop: "3px" } }, git.lastCommit.subject),
               )
-            : el("div", { class: "small faint" }, "还没有提交记录"),
+            : el("div", { class: "small faint" }, t("dashboard.noCommits")),
           el(
             "div",
             { style: { marginTop: "10px" } },
@@ -175,11 +201,11 @@ export async function mount(view, ctx) {
       : el(
           "div",
           {},
-          el("div", { class: "warn-box" }, "当前博客目录还不是 Git 仓库。初始化后即可用面板完成暂存、提交与推送。"),
+          el("div", { class: "warn-box" }, t("dashboard.notGitRepo")),
           el(
             "button",
             { class: "btn primary sm", style: { marginTop: "10px" }, onclick: () => ctx.navigate("git") },
-            "去初始化仓库",
+            t("dashboard.initRepo"),
           ),
         ),
   );
@@ -187,16 +213,16 @@ export async function mount(view, ctx) {
   const envCard = el(
     "div",
     { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, "运行环境")),
+    el("div", { class: "card-title" }, el("h2", {}, t("dashboard.runtime"))),
     el(
       "dl",
       { class: "kv" },
-      el("dt", {}, "博客路径"), el("dd", { class: "mono" }, env.blogRoot),
-      el("dt", {}, "Astro 版本"), el("dd", {}, String(env.astroVersion)),
+      el("dt", {}, t("dashboard.blogPath")), el("dd", { class: "mono" }, env.blogRoot),
+      el("dt", {}, t("dashboard.astroVersion")), el("dd", {}, String(env.astroVersion)),
       el("dt", {}, "Node"), el("dd", {}, env.node),
-      el("dt", {}, "包管理器"), el("dd", {}, env.packageManager),
-      el("dt", {}, "依赖状态"), el("dd", {}, env.dependenciesInstalled ? "node_modules 已存在" : "缺少 node_modules"),
-      el("dt", {}, "内容集合"),
+      el("dt", {}, t("dashboard.packageManager")), el("dd", {}, env.packageManager),
+      el("dt", {}, t("dashboard.depsStatus")), el("dd", {}, env.dependenciesInstalled ? t("dashboard.nodeModulesPresent") : t("dashboard.nodeModulesMissing")),
+      el("dt", {}, t("dashboard.collectionsField")),
       el(
         "dd",
         {},
@@ -208,7 +234,7 @@ export async function mount(view, ctx) {
           ),
         ),
       ),
-      el("dt", {}, "备份体积"), el("dd", {}, fmtBytes(backups.totalSize)),
+      el("dt", {}, t("dashboard.backupSize")), el("dd", {}, fmtBytes(backups.totalSize)),
     ),
   );
 

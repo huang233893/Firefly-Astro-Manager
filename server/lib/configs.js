@@ -3,90 +3,100 @@ import path from "node:path";
 import ts from "typescript";
 import { HISTORY_DIR, blogPaths, getBlogRoot } from "../settings.js";
 import { HttpError, ensureDir, exists, timestamp } from "./fsx.js";
+import { t } from "./i18n.js";
 
 const TS_EXT = /\.(ts|mts|mjs|js)$/;
 
+/** 各配置文件所属分组（文案键 server.configs.groups.<group>，懒加载翻译） */
 const FILE_META = {
-  "siteConfig.ts": {
-    label: "站点基础",
-    desc: "站点标题、副标题、URL、主题色、页面开关、文章列表与分页等",
-    group: "核心",
-  },
-  "profileConfig.ts": { label: "个人资料", desc: "头像、昵称、签名与社交链接", group: "核心" },
-  "navBarConfig.ts": { label: "导航栏", desc: "顶部菜单项与搜索配置", group: "外观" },
-  "footerConfig.ts": { label: "页脚", desc: "页脚版权、备案与自定义 HTML", group: "外观" },
-  "announcementConfig.ts": { label: "公告栏", desc: "首页公告卡片内容与开关", group: "外观" },
-  "backgroundWallpaper.ts": { label: "背景壁纸", desc: "桌面/移动端壁纸与横幅", group: "外观" },
-  "sidebarConfig.ts": { label: "侧边栏", desc: "侧边栏布局与组件开关", group: "外观" },
-  "commentConfig.ts": { label: "评论系统", desc: "Twikoo / Waline / Giscus 等评论配置", group: "功能" },
-  "analyticsConfig.ts": { label: "访问统计", desc: "Google Analytics、Umami、51la 等", group: "功能" },
-  "licenseConfig.ts": { label: "版权许可", desc: "文章底部版权协议", group: "功能" },
-  "coverImageConfig.ts": { label: "封面图", desc: "随机图 API 与封面展示策略", group: "功能" },
-  "friendsConfig.ts": { label: "友链", desc: "友情链接列表", group: "内容" },
-  "dynamicConfig.ts": { label: "说说页面", desc: "动态页面的行为与展示", group: "内容" },
-  "galleryConfig.ts": { label: "相册", desc: "相册分组与图片列表", group: "内容" },
-  "musicConfig.ts": { label: "音乐播放器", desc: "播放器外观与歌单", group: "功能" },
-  "pioConfig.ts": { label: "看板娘", desc: "Live2D / Spine 模型配置", group: "功能" },
-  "effectsConfig.ts": { label: "动画特效", desc: "樱花飘落等页面特效", group: "外观" },
-  "expressiveCodeConfig.ts": { label: "代码高亮", desc: "代码块主题与插件", group: "外观" },
-  "fontConfig.ts": { label: "字体", desc: "正文字体与字体来源", group: "外观" },
-  "displaySettingsConfig.ts": { label: "显示设置面板", desc: "访客可调节的显示选项", group: "功能" },
-  "sponsorConfig.ts": { label: "打赏", desc: "打赏方式与金额", group: "功能" },
-  "mermaidConfig.ts": { label: "Mermaid 图表", desc: "流程图渲染主题", group: "功能" },
-  "plantumlConfig.ts": { label: "PlantUML 图表", desc: "UML 图表渲染服务", group: "功能" },
-  "booknavConfig.ts": { label: "书签导航", desc: "导航站分组与条目", group: "内容" },
-  "devicesConfig.ts": { label: "设备页", desc: "我的设备列表", group: "内容" },
+  "siteConfig.ts": "core",
+  "profileConfig.ts": "core",
+  "navBarConfig.ts": "appearance",
+  "footerConfig.ts": "appearance",
+  "announcementConfig.ts": "appearance",
+  "backgroundWallpaper.ts": "appearance",
+  "sidebarConfig.ts": "appearance",
+  "commentConfig.ts": "feature",
+  "analyticsConfig.ts": "feature",
+  "licenseConfig.ts": "feature",
+  "coverImageConfig.ts": "feature",
+  "friendsConfig.ts": "content",
+  "dynamicConfig.ts": "content",
+  "galleryConfig.ts": "content",
+  "musicConfig.ts": "feature",
+  "pioConfig.ts": "feature",
+  "effectsConfig.ts": "appearance",
+  "expressiveCodeConfig.ts": "appearance",
+  "fontConfig.ts": "appearance",
+  "displaySettingsConfig.ts": "feature",
+  "sponsorConfig.ts": "feature",
+  "mermaidConfig.ts": "feature",
+  "plantumlConfig.ts": "feature",
+  "booknavConfig.ts": "content",
+  "devicesConfig.ts": "content",
 };
 
+/** 各配置文件中需要显示中文标签的字段名（文案键 server.configs.fields.<fileName>.<field>） */
 const FIELD_LABELS = {
-  "siteConfig.ts": {
-    title: "站点标题",
-    subtitle: "站点副标题",
-    site_url: "站点 URL",
-    description: "站点描述",
-    keywords: "站点关键词",
-    themeColor: "主题色",
-    pageWidth: "页面宽度",
-    card: "卡片样式",
-    favicon: "站点图标",
-    navbar: "导航栏",
-    siteStartDate: "建站日期",
-    timezone: "站点时区",
-    pages: "页面开关",
-    categoryBar: "分类导航条",
-    categoryStyle: "分类样式",
-    tagStyle: "标签样式",
-    foldArticle: "归档折叠",
-    postListLayout: "文章列表布局",
-    post: "文章页设置",
-    cookieConsent: "Cookie 提示",
-    bangumi: "番剧数据",
-    vndb: "VNDB 数据",
-    anime: "追番数据",
-    pagination: "分页",
-    imageOptimization: "图片优化",
-    lang: "站点语言",
-  },
-  "profileConfig.ts": {
-    avatar: "头像",
-    name: "昵称",
-    bio: "个性签名",
-    links: "社交链接",
-  },
-  "navBarConfig.ts": {
-    links: "导航菜单",
-    NavBarSearchConfig: "搜索配置",
-  },
-  "announcementConfig.ts": {
-    enable: "启用公告",
-    title: "公告标题",
-    content: "公告内容",
-  },
-  "footerConfig.ts": {
-    enable: "启用页脚",
-    customHtml: "自定义 HTML",
-  },
+  "siteConfig.ts": [
+    "title",
+    "subtitle",
+    "site_url",
+    "description",
+    "keywords",
+    "themeColor",
+    "pageWidth",
+    "card",
+    "favicon",
+    "navbar",
+    "siteStartDate",
+    "timezone",
+    "pages",
+    "categoryBar",
+    "categoryStyle",
+    "tagStyle",
+    "foldArticle",
+    "postListLayout",
+    "post",
+    "cookieConsent",
+    "bangumi",
+    "vndb",
+    "anime",
+    "pagination",
+    "imageOptimization",
+    "lang",
+  ],
+  "profileConfig.ts": ["avatar", "name", "bio", "links"],
+  "navBarConfig.ts": ["links", "NavBarSearchConfig"],
+  "announcementConfig.ts": ["enable", "title", "content"],
+  "footerConfig.ts": ["enable", "customHtml"],
 };
+
+function configFileBase(fileName) {
+  return fileName.replace(TS_EXT, "");
+}
+
+/** 在请求上下文内懒加载文件元信息（label / desc / group） */
+function fileMeta(fileName) {
+  const group = FILE_META[fileName];
+  if (!group) return null;
+  const base = configFileBase(fileName);
+  return {
+    label: t(`server.configs.files.${base}.label`),
+    desc: t(`server.configs.files.${base}.desc`),
+    group: t(`server.configs.groups.${group}`),
+  };
+}
+
+/** 在请求上下文内懒加载字段标签 */
+function fieldLabels(fileName) {
+  const fields = FIELD_LABELS[fileName];
+  if (!fields) return null;
+  const base = configFileBase(fileName);
+  const labels = {};
+  for (const field of fields) labels[field] = t(`server.configs.fields.${base}.${field}`);
+  return labels;
+}
 
 const SENSITIVE_KEYS = /(token|secret|password|apikey|api_key|key)$/i;
 
@@ -240,11 +250,11 @@ function findExport(sourceFile, exportName) {
   const exports = collectExports(sourceFile);
   if (exportName) {
     const found = exports.find((item) => item.name === exportName);
-    if (!found) throw new HttpError(404, `配置文件中没有导出对象：${exportName}`);
+    if (!found) throw new HttpError(404, t("server.configs.errors.exportNotFound", { name: exportName }));
     return found;
   }
   if (exports.length === 0) {
-    throw new HttpError(422, "该文件没有可编辑的导出（只支持顶层对象字面量或数组字面量）");
+    throw new HttpError(422, t("server.configs.errors.noEditableExport"));
   }
   return exports[0];
 }
@@ -256,16 +266,16 @@ function resolvePath(rootNode, pathArr) {
       const prop = node.properties.find(
         (item) => ts.isPropertyAssignment(item) && propName(item.name) === String(key),
       );
-      if (!prop) throw new HttpError(404, `配置项不存在：${pathArr.join(".")}`);
+      if (!prop) throw new HttpError(404, t("server.configs.errors.fieldNotFound", { path: pathArr.join(".") }));
       node = unwrap(prop.initializer);
     } else if (ts.isArrayLiteralExpression(node)) {
       const index = Number(key);
       if (!Number.isInteger(index) || index < 0 || index >= node.elements.length) {
-        throw new HttpError(404, `数组下标越界：${pathArr.join(".")}`);
+        throw new HttpError(404, t("server.configs.errors.arrayIndexOutOfRange", { index: pathArr.join(".") }));
       }
       node = unwrap(node.elements[index]);
     } else {
-      throw new HttpError(400, `路径无法继续解析：${pathArr.join(".")}`);
+      throw new HttpError(400, t("server.configs.errors.pathUnresolvable", { path: pathArr.join(".") }));
     }
   }
   return node;
@@ -319,7 +329,7 @@ async function backupFile(abs, category = "config") {
 
 export async function listConfigModules() {
   const dir = blogPaths().config;
-  if (!(await exists(dir))) throw new HttpError(400, "博客目录中找不到 src/config");
+  if (!(await exists(dir))) throw new HttpError(400, t("server.configs.errors.configDirMissing"));
   const entries = await fsp.readdir(dir, { withFileTypes: true });
   const modules = [];
   for (const entry of entries) {
@@ -328,9 +338,13 @@ export async function listConfigModules() {
     const text = await fsp.readFile(abs, "utf8");
     const sourceFile = createSourceFile(abs, text);
     const exports = collectExports(sourceFile);
-    const meta = FILE_META[entry.name] || { label: entry.name.replace(TS_EXT, ""), desc: "", group: "其他" };
+    const meta = fileMeta(entry.name) || {
+      label: entry.name.replace(TS_EXT, ""),
+      desc: "",
+      group: t("server.configs.groups.other"),
+    };
     for (const item of exports) {
-      const tree = buildTree(item.node, sourceFile, [], item.name, FIELD_LABELS[entry.name]);
+      const tree = buildTree(item.node, sourceFile, [], item.name, fieldLabels(entry.name));
       modules.push({
         file: entry.name,
         exportName: item.name,
@@ -349,29 +363,29 @@ export async function listConfigModules() {
 export async function readConfigModule(file, exportName) {
   const configDir = blogPaths().config;
   const abs = path.join(configDir, path.basename(file));
-  if (!(await exists(abs))) throw new HttpError(404, `配置文件不存在：${file}`);
+  if (!(await exists(abs))) throw new HttpError(404, t("server.configs.errors.configFileNotFound", { file }));
   const text = await fsp.readFile(abs, "utf8");
   const sourceFile = createSourceFile(abs, text);
   const found = findExport(sourceFile, exportName);
   const exports = collectExports(sourceFile).map((item) => item.name);
-  const meta = FILE_META[path.basename(file)] || { label: path.basename(file), desc: "" };
+  const meta = fileMeta(path.basename(file)) || { label: path.basename(file), desc: "" };
   return {
     file: path.basename(file),
     exportName: found.name,
     exports,
     label: meta.label,
     desc: meta.desc,
-    tree: buildTree(found.node, sourceFile, [], found.name, FIELD_LABELS[path.basename(file)]),
+    tree: buildTree(found.node, sourceFile, [], found.name, fieldLabels(path.basename(file))),
     diagnostics: syntaxDiagnostics(abs, text),
     raw: text,
   };
 }
 
 export async function updateConfigValue({ file, exportName, path: fieldPath, value }) {
-  if (!Array.isArray(fieldPath)) throw new HttpError(400, "path 必须是数组");
+  if (!Array.isArray(fieldPath)) throw new HttpError(400, t("server.configs.errors.pathMustBeArray"));
   const configDir = blogPaths().config;
   const abs = path.join(configDir, path.basename(file));
-  if (!(await exists(abs))) throw new HttpError(404, `配置文件不存在：${file}`);
+  if (!(await exists(abs))) throw new HttpError(404, t("server.configs.errors.configFileNotFound", { file }));
   const original = await fsp.readFile(abs, "utf8");
   const sourceFile = createSourceFile(abs, original);
   const found = findExport(sourceFile, exportName);
@@ -384,7 +398,7 @@ export async function updateConfigValue({ file, exportName, path: fieldPath, val
   const nextText = original.slice(0, start) + literal + original.slice(end);
   const diagnostics = syntaxDiagnostics(abs, nextText);
   if (diagnostics.length > 0) {
-    throw new HttpError(422, "修改后语法校验失败，已放弃写入", diagnostics);
+    throw new HttpError(422, t("server.configs.errors.syntaxCheckFailedAfterEdit"), diagnostics);
   }
   await backupFile(abs);
   await fsp.writeFile(abs, nextText, "utf8");
@@ -395,15 +409,15 @@ export async function updateConfigValue({ file, exportName, path: fieldPath, val
 
 /** 读取目标数组节点及其上下文，供 insert / remove / move 复用 */
 async function openArrayTarget({ file, exportName, path: fieldPath }) {
-  if (!Array.isArray(fieldPath)) throw new HttpError(400, "path 必须是数组");
+  if (!Array.isArray(fieldPath)) throw new HttpError(400, t("server.configs.errors.pathMustBeArray"));
   const abs = path.join(blogPaths().config, path.basename(String(file || "")));
-  if (!(await exists(abs))) throw new HttpError(404, `配置文件不存在：${file}`);
+  if (!(await exists(abs))) throw new HttpError(404, t("server.configs.errors.configFileNotFound", { file }));
   const original = await fsp.readFile(abs, "utf8");
   const sourceFile = createSourceFile(abs, original);
   const found = findExport(sourceFile, exportName);
   const arrayNode = resolvePath(found.node, fieldPath);
   if (!ts.isArrayLiteralExpression(arrayNode)) {
-    throw new HttpError(400, "目标不是数组字面量，无法进行元素级编辑");
+    throw new HttpError(400, t("server.configs.errors.targetNotArrayLiteral"));
   }
   return { abs, original, sourceFile, arrayNode, file: path.basename(String(file)), exportName: found.name };
 }
@@ -426,7 +440,7 @@ function childIndentOf(original, sourceFile, arrayNode) {
 async function commitArrayText({ abs, original, nextText, file, exportName }) {
   const diagnostics = syntaxDiagnostics(abs, nextText);
   if (diagnostics.length > 0) {
-    throw new HttpError(422, "修改后语法校验失败，已放弃写入", diagnostics);
+    throw new HttpError(422, t("server.configs.errors.syntaxCheckFailedAfterEdit"), diagnostics);
   }
   await backupFile(abs);
   await fsp.writeFile(abs, nextText, "utf8");
@@ -470,7 +484,7 @@ export async function removeConfigArrayItem({ file, exportName, path: fieldPath,
   const elements = arrayNode.elements;
   const at = Number(index);
   if (!Number.isInteger(at) || at < 0 || at >= elements.length) {
-    throw new HttpError(400, `数组下标越界：${index}`);
+    throw new HttpError(400, t("server.configs.errors.arrayIndexOutOfRange", { index }));
   }
   let nextText;
   if (elements.length === 1) {
@@ -498,7 +512,7 @@ export async function moveConfigArrayItem({ file, exportName, path: fieldPath, f
   const a = Number(from);
   const b = Number(to);
   if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a >= elements.length || b >= elements.length) {
-    throw new HttpError(400, "数组下标越界");
+    throw new HttpError(400, t("server.configs.errors.arrayIndexOnly"));
   }
   if (a === b) return readConfigModule(file, name);
   const textA = elements[a].getText(sourceFile);
@@ -528,7 +542,7 @@ export async function moveConfigArrayItem({ file, exportName, path: fieldPath, f
 
 export async function readConfigRaw(file) {
   const target = resolveRawFile(file);
-  if (!(await exists(target))) throw new HttpError(404, `文件不存在：${file}`);
+  if (!(await exists(target))) throw new HttpError(404, t("server.configs.errors.fileNotFound", { file }));
   const text = await fsp.readFile(target, "utf8");
   return {
     file: path.relative(getBlogRoot(), target).replace(/\\/g, "/"),
@@ -539,17 +553,17 @@ export async function readConfigRaw(file) {
 
 export async function writeConfigRaw(file, raw) {
   const target = resolveRawFile(file);
-  if (!(await exists(target))) throw new HttpError(404, `文件不存在：${file}`);
+  if (!(await exists(target))) throw new HttpError(404, t("server.configs.errors.fileNotFound", { file }));
   if (TS_EXT.test(target)) {
     const diagnostics = syntaxDiagnostics(target, raw);
     if (diagnostics.length > 0) {
-      throw new HttpError(422, "语法校验失败，已放弃写入", diagnostics);
+      throw new HttpError(422, t("server.configs.errors.syntaxCheckFailed"), diagnostics);
     }
   } else if (target.endsWith(".json")) {
     try {
       JSON.parse(raw);
     } catch (error) {
-      throw new HttpError(422, `JSON 解析失败：${error.message}`);
+      throw new HttpError(422, t("server.configs.errors.jsonParseFailed", { message: error.message }));
     }
   }
   await backupFile(target);
@@ -575,8 +589,8 @@ export async function listEditableFiles() {
 function resolveRawFile(file) {
   const root = getBlogRoot();
   const rel = String(file || "").replace(/\\/g, "/").replace(/^\/+/, "");
-  if (rel.split("/").includes("..")) throw new HttpError(400, "非法路径");
+  if (rel.split("/").includes("..")) throw new HttpError(400, t("server.configs.errors.illegalPath"));
   const abs = path.resolve(root, rel);
-  if (!abs.startsWith(path.resolve(root) + path.sep)) throw new HttpError(400, "路径越界");
+  if (!abs.startsWith(path.resolve(root) + path.sep)) throw new HttpError(400, t("server.configs.errors.pathOutOfBounds"));
   return abs;
 }

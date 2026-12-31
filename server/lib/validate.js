@@ -5,6 +5,7 @@ import { parsePostText } from "./frontmatter.js";
 import { exists, relativePosix, walk } from "./fsx.js";
 import { getPostStats, listPosts } from "./posts.js";
 import { isRepo } from "./git.js";
+import { t } from "./i18n.js";
 
 const MARKDOWN_EXT = /\.(md|mdx|markdown)$/i;
 
@@ -41,52 +42,52 @@ export async function validateBlog() {
     const abs = path.join(root, post.relPath);
     const rel = post.relPath;
     if (post.broken) {
-      add("error", "frontmatter", rel, `frontmatter 解析失败：${post.broken}`);
+      add("error", "frontmatter", rel, t("server.validate.frontmatterParseFailed", { detail: post.broken }));
       continue;
     }
     const raw = await fsp.readFile(abs, "utf8");
     const { data, content } = parsePostText(raw);
 
-    if (!data.title) add("error", "title", rel, "缺少 title 字段");
-    if (!data.published) add("error", "published", rel, "缺少 published 字段");
+    if (!data.title) add("error", "title", rel, t("server.validate.missingTitle"));
+    if (!data.published) add("error", "published", rel, t("server.validate.missingPublished"));
     if (data.published) {
       const date = new Date(data.published);
       if (Number.isNaN(date.getTime())) {
-        add("error", "published", rel, `published 不是合法日期：${data.published}`);
+        add("error", "published", rel, t("server.validate.invalidPublishedDate", { value: data.published }));
       } else {
         if (date.getTime() > Date.now() + 86400000) {
-          add("info", "published", rel, `发布时间在未来：${date.toISOString().slice(0, 10)}`);
+          add("info", "published", rel, t("server.validate.publishedInFuture", { date: date.toISOString().slice(0, 10) }));
         }
         if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$/.test(String(data.published instanceof Date ? "" : data.published))) {
           if (!(data.published instanceof Date)) {
-            add("info", "published", rel, "published 建议使用带时区的完整时间格式（YYYY-MM-DDTHH:mm:ss+08:00）");
+            add("info", "published", rel, t("server.validate.publishedFormatHint"));
           }
         }
       }
     }
-    if (!data.description) add("warn", "description", rel, "缺少 description，列表页简介会为空");
-    if (!data.image) add("warn", "image", rel, "缺少封面 image");
+    if (!data.description) add("warn", "description", rel, t("server.validate.missingDescription"));
+    if (!data.image) add("warn", "image", rel, t("server.validate.missingImage"));
     else if (isLocalImageRef(String(data.image))) {
       const ref = String(data.image).replace(/^\//, "");
       const found = [...publicFiles].some((file) => file.endsWith(ref));
-      if (!found) add("warn", "image", rel, `本地封面图不存在：${data.image}`);
+      if (!found) add("warn", "image", rel, t("server.validate.localImageMissing", { image: data.image }));
     }
     if (!Array.isArray(data.tags) || data.tags.length === 0) {
-      add("info", "tags", rel, "没有标签，不利于相关推荐与归档");
+      add("info", "tags", rel, t("server.validate.noTags"));
     } else {
       const dup = data.tags.filter((tag, index) => data.tags.indexOf(tag) !== index);
-      if (dup.length) add("warn", "tags", rel, `标签重复：${[...new Set(dup)].join("、")}`);
+      if (dup.length) add("warn", "tags", rel, t("server.validate.duplicateTags", { tags: [...new Set(dup)].join("、") }));
     }
-    if (!data.category) add("info", "category", rel, "未设置分类");
+    if (!data.category) add("info", "category", rel, t("server.validate.missingCategory"));
     if (data.password && !data.passwordHint) {
-      add("info", "password", rel, "加密文章建议填写 passwordHint 提示文案");
+      add("info", "password", rel, t("server.validate.missingPasswordHint"));
     }
-    if (content.trim().length === 0) add("warn", "content", rel, "正文为空");
-    if (post.size === 0) add("error", "content", rel, "文件大小为 0");
+    if (content.trim().length === 0) add("warn", "content", rel, t("server.validate.emptyContent"));
+    if (post.size === 0) add("error", "content", rel, t("server.validate.zeroSize"));
     if (/\s/.test(path.basename(post.relPath))) {
-      add("info", "filename", rel, "文件名包含空格，生成的 URL 需要转义，建议用短横线");
+      add("info", "filename", rel, t("server.validate.filenameHasSpace"));
     }
-    if (post.draft) add("info", "draft", rel, "当前为草稿，生产构建不会输出");
+    if (post.draft) add("info", "draft", rel, t("server.validate.draftPost"));
 
     const key = String(data.title || "").trim();
     if (key) {
@@ -102,31 +103,31 @@ export async function validateBlog() {
 
   for (const [title, files] of titleMap) {
     if (files.length > 1) {
-      for (const file of files) add("warn", "duplicate-title", file, `标题重复：${title}`);
+      for (const file of files) add("warn", "duplicate-title", file, t("server.validate.duplicateTitle", { title }));
     }
   }
   for (const [slug, files] of slugMap) {
     if (files.length > 1) {
-      for (const file of files) add("warn", "duplicate-slug", file, `slug 重复：${slug}`);
+      for (const file of files) add("warn", "duplicate-slug", file, t("server.validate.duplicateSlug", { slug }));
     }
   }
 
   // 项目级检查
-  if (!(await exists(paths.astroConfig))) add("error", "project", "astro.config.mjs", "缺少 Astro 配置文件");
-  if (!(await exists(paths.contentConfig))) add("error", "project", "src/content.config.ts", "缺少内容集合定义");
+  if (!(await exists(paths.astroConfig))) add("error", "project", "astro.config.mjs", t("server.validate.missingAstroConfig"));
+  if (!(await exists(paths.contentConfig))) add("error", "project", "src/content.config.ts", t("server.validate.missingContentConfig"));
   if (!(await exists(path.join(root, "node_modules")))) {
-    add("warn", "project", "node_modules", "尚未安装依赖，本地预览/构建前需要先执行 pnpm install");
+    add("warn", "project", "node_modules", t("server.validate.missingNodeModules"));
   }
   if (!(await exists(path.join(root, ".gitignore")))) {
-    add("warn", "project", ".gitignore", "缺少 .gitignore，容易把 dist/node_modules 提交进仓库");
+    add("warn", "project", ".gitignore", t("server.validate.missingGitignore"));
   } else {
     const gitignore = await fsp.readFile(path.join(root, ".gitignore"), "utf8");
     for (const rule of ["node_modules", "dist"]) {
-      if (!gitignore.includes(rule)) add("warn", "project", ".gitignore", `.gitignore 未忽略 ${rule}`);
+      if (!gitignore.includes(rule)) add("warn", "project", ".gitignore", t("server.validate.gitignoreMissingRule", { rule }));
     }
   }
   if (!(await isRepo())) {
-    add("info", "git", ".git", "博客目录尚未初始化 git 仓库，可在「Git 上传」中一键初始化");
+    add("info", "git", ".git", t("server.validate.gitNotInitialized"));
   }
 
   const stats = await getPostStats();

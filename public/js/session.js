@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { el } from "./ui.js";
+import { t } from "./i18n.js";
 
 /**
  * 远程会话空闲守卫：
@@ -62,9 +63,9 @@ function showBanner(seconds) {
     banner = el(
       "div",
       { class: "idle-warn", role: "status" },
-      el("span", {}, "长时间未操作，"),
+      el("span", {}, t("session.idlePrefix")),
       countdownNode,
-      el("span", {}, " 秒后将自动退出登录"),
+      el("span", {}, t("session.idleSuffix")),
       el(
         "button",
         {
@@ -76,7 +77,7 @@ function showBanner(seconds) {
             ping();
           },
         },
-        "继续使用",
+        t("session.continueUsing"),
       ),
     );
     document.body.appendChild(banner);

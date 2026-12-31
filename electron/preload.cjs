@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld("desktop", {
   appInfo: () => ipcRenderer.invoke("desktop:app-info"),
   getConfig: () => ipcRenderer.invoke("desktop:get-config"),
   setConfig: (patch) => ipcRenderer.invoke("desktop:set-config", patch || {}),
+  setLocale: (localeSetting) => ipcRenderer.invoke("desktop:set-locale", localeSetting || "auto"),
+  setWindowBackground: (color) => ipcRenderer.invoke("desktop:set-window-background", color),
   update: {
     getState: () => ipcRenderer.invoke("update:get-state"),
     check: () => ipcRenderer.invoke("update:check"),

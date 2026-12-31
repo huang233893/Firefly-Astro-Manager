@@ -5,6 +5,9 @@ import path from "node:path";
 import { marked } from "marked";
 import {
   APP_ROOT,
+  SUPPORTED_LANGUAGES,
+  THEME_ID_RE,
+  THEME_MODES,
   blogPaths,
   discoverBlogs,
   getBlogRoot,
@@ -96,6 +99,8 @@ import {
 } from "../lib/backup.js";
 import { validateBlog } from "../lib/validate.js";
 import { deleteMedia, listMedia, uploadMedia } from "../lib/media.js";
+import { t } from "../lib/i18n.js";
+import { deleteCustomTheme, duplicateTheme, importThemeFolder, listThemes, openThemeFolder } from "../lib/themes.js";
 
 const router = express.Router();
 
@@ -143,7 +148,7 @@ router.post(
   "/discover/check",
   wrap(async (req, res) => {
     const dir = String((req.body || {}).dir || "").trim();
-    if (!dir) throw new HttpError(400, "请填写目录路径");
+    if (!dir) throw new HttpError(400, t("server.api.discover.dirRequired"));
     const settings = await import("../settings.js");
     res.json({ valid: settings.isBlogRoot(dir), firefly: settings.isFireflyBlog(dir), dir });
   }),
@@ -169,6 +174,94 @@ router.put(
     }
     await saveSettings(body);
     res.json(getPublicSettings());
+  }),
+);
+
+/* ---------------- 外观（语言与主题偏好） ---------------- */
+
+router.get("/appearance", (req, res) => {
+  res.json(getPublicSettings().appearance);
+});
+
+router.put(
+  "/appearance",
+  wrap(async (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const current = getPublicSettings().appearance;
+    const next = { ...current };
+    for (const key of ["language", "mode", "theme", "systemDarkTheme", "systemLightTheme"]) {
+      if (body[key] !== undefined) next[key] = String(body[key]);
+    }
+    if (!SUPPORTED_LANGUAGES.includes(next.language)) {
+      throw new HttpError(400, t("server.appearance.invalidLanguage"));
+    }
+    if (!THEME_MODES.includes(next.mode)) {
+      throw new HttpError(400, t("server.appearance.invalidMode"));
+    }
+    const ids = new Set(listThemes().map((item) => item.id));
+    for (const key of ["theme", "systemDarkTheme", "systemLightTheme"]) {
+      if (!THEME_ID_RE.test(next[key]) || !ids.has(next[key])) {
+        throw new HttpError(400, t("server.appearance.invalidTheme", { theme: next[key] || "" }));
+      }
+    }
+    const saved = await saveSettings({ appearance: next });
+    res.json(saved.appearance);
+  }),
+);
+
+/* ---------------- 主题仓库 ---------------- */
+
+router.get("/themes", (req, res) => {
+  const themes = listThemes().map((theme) => ({
+    ...theme,
+    cssUrl: `${theme.cssUrl}?v=${theme.mtime}`,
+  }));
+  res.json({ themes });
+});
+
+router.post(
+  "/themes/duplicate",
+  wrap(async (req, res) => {
+    const created = await duplicateTheme(req.body || {});
+    res.status(201).json(created);
+  }),
+);
+
+router.post(
+  "/themes/import",
+  wrap(async (req, res) => {
+    const created = await importThemeFolder(req.body?.dir);
+    res.status(201).json(created);
+  }),
+);
+
+router.post(
+  "/themes/open",
+  wrap(async (req, res) => {
+    res.json(await openThemeFolder(req.body?.id));
+  }),
+);
+
+router.delete(
+  "/themes/:id",
+  wrap(async (req, res) => {
+    const result = await deleteCustomTheme(req.params.id);
+    const appearance = { ...getPublicSettings().appearance };
+    let changed = false;
+    if (appearance.theme === result.id) {
+      appearance.theme = "dark";
+      changed = true;
+    }
+    if (appearance.systemDarkTheme === result.id) {
+      appearance.systemDarkTheme = "dark";
+      changed = true;
+    }
+    if (appearance.systemLightTheme === result.id) {
+      appearance.systemLightTheme = "light";
+      changed = true;
+    }
+    if (changed) await saveSettings({ appearance });
+    res.json({ ...result, appearance });
   }),
 );
 
@@ -199,7 +292,7 @@ router.post(
   wrap(async (req, res) => {
     const state = authState(req);
     if (!state.authenticated) {
-      res.status(401).json({ error: "需要登录后才能访问", code: "UNAUTHORIZED" });
+      res.status(401).json({ error: t("server.auth.unauthorized"), code: "UNAUTHORIZED" });
       return;
     }
     const web = getSettings().web || {};
@@ -219,7 +312,7 @@ router.post(
     const rate = checkLoginRate(ip);
     if (rate.blocked) {
       res.status(429).json({
-        error: `登录失败次数过多，请 ${rate.retryAfterSec} 秒后再试`,
+        error: t("server.api.auth.rateLimited", { seconds: rate.retryAfterSec }),
         code: "RATE_LIMITED",
         retryAfterSec: rate.retryAfterSec,
       });
@@ -228,7 +321,7 @@ router.post(
     const web = getSettings().web || {};
     if (!web.passwordHash || !web.passwordSalt) {
       res.status(400).json({
-        error: "尚未设置访问密码，请先在运行本软件的电脑上打开「设置 → Web 远程访问」设置密码",
+        error: t("server.api.auth.noPassword"),
         code: "NO_PASSWORD",
       });
       return;
@@ -239,8 +332,8 @@ router.post(
       const next = checkLoginRate(ip);
       res.status(401).json({
         error: next.blocked
-          ? "登录失败次数过多，已临时锁定 5 分钟"
-          : `密码错误，还可尝试 ${next.remaining} 次`,
+          ? t("server.api.auth.locked")
+          : t("server.api.auth.badPassword", { remaining: next.remaining }),
         code: "BAD_PASSWORD",
       });
       return;
@@ -261,7 +354,7 @@ router.post(
   "/auth/logout-all",
   wrap(async (req, res) => {
     const state = authState(req);
-    if (!state.authenticated) throw new HttpError(401, "需要登录");
+    if (!state.authenticated) throw new HttpError(401, t("server.api.auth.loginRequired"));
     const current = getSettings();
     await saveSettings({
       web: { sessionVersion: (Number(current.web?.sessionVersion) || 1) + 1 },
@@ -276,17 +369,17 @@ router.post(
   "/auth/password",
   wrap(async (req, res) => {
     const state = authState(req);
-    if (!state.authenticated) throw new HttpError(401, "需要登录");
+    if (!state.authenticated) throw new HttpError(401, t("server.api.auth.loginRequired"));
     const { currentPassword, newPassword } = req.body || {};
     const settings = getSettings();
     const web = settings.web || {};
     if (web.passwordHash && web.passwordSalt) {
       if (!verifyPassword(String(currentPassword || ""), web.passwordSalt, web.passwordHash)) {
-        throw new HttpError(400, "当前密码不正确");
+        throw new HttpError(400, t("server.api.auth.currentPasswordWrong"));
       }
     }
     const next = String(newPassword || "");
-    if (next.length < 8) throw new HttpError(400, "新密码至少 8 位");
+    if (next.length < 8) throw new HttpError(400, t("server.api.auth.newPasswordTooShort"));
     const { salt, hash } = hashPassword(next);
     await saveSettings({
       web: {
@@ -329,8 +422,8 @@ router.post(
   "/qrcode",
   wrap(async (req, res) => {
     const text = String((req.body || {}).text || "").trim();
-    if (!text) throw new HttpError(400, "缺少二维码内容");
-    if (text.length > 512) throw new HttpError(400, "二维码内容过长");
+    if (!text) throw new HttpError(400, t("server.api.qrcode.missingContent"));
+    if (text.length > 512) throw new HttpError(400, t("server.api.qrcode.tooLong"));
     const QRCode = (await import("qrcode")).default;
     const svg = await QRCode.toString(text, {
       type: "svg",
@@ -361,8 +454,8 @@ async function environmentInfo() {
     node: process.version,
     platform: process.platform,
     blogRoot: root,
-    packageManager: pkg.packageManager || "未声明",
-    astroVersion: pkg.dependencies?.astro || "未知",
+    packageManager: pkg.packageManager || t("server.api.dashboard.packageManagerUndeclared"),
+    astroVersion: pkg.dependencies?.astro || t("server.api.dashboard.unknownVersion"),
     dependenciesInstalled: await dirExists(path.join(root, "node_modules")),
     collections: {
       posts: await dirExists(paths.posts),
@@ -769,7 +862,7 @@ router.get(
     const publicDir = path.join(root, "public");
     const assetsDir = path.join(root, "src", "assets");
     const allowed = abs.startsWith(publicDir + path.sep) || abs.startsWith(assetsDir + path.sep);
-    if (!allowed || !(await exists(abs))) throw new HttpError(404, "文件不存在");
+    if (!allowed || !(await exists(abs))) throw new HttpError(404, t("server.api.media.fileNotFound"));
     res.sendFile(abs);
   }),
 );
@@ -781,7 +874,7 @@ router.post(
   wrap(async (req, res) => {
     const root = getBlogRoot();
     const target = req.body?.path ? path.resolve(root, String(req.body.path)) : root;
-    if (!target.startsWith(path.resolve(root))) throw new HttpError(400, "路径越界");
+    if (!target.startsWith(path.resolve(root))) throw new HttpError(400, t("server.api.pathOutOfBounds"));
     const { spawn } = await import("node:child_process");
     if (process.platform === "win32") spawn("explorer.exe", [target], { detached: true }).unref();
     else if (process.platform === "darwin") spawn("open", [target], { detached: true }).unref();
@@ -902,7 +995,7 @@ router.get(
     const root = getBlogRoot();
     const rel = String(req.query.dir || ".");
     const abs = path.resolve(root, rel);
-    if (!abs.startsWith(path.resolve(root))) throw new HttpError(400, "路径越界");
+    if (!abs.startsWith(path.resolve(root))) throw new HttpError(400, t("server.api.pathOutOfBounds"));
     const entries = await fsp.readdir(abs, { withFileTypes: true });
     res.json({
       dir: relativePosix(root, abs),

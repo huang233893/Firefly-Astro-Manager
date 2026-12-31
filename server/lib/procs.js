@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR, getBlogRoot, getSettings } from "../settings.js";
 import { HttpError, timestamp } from "./fsx.js";
+import { t } from "./i18n.js";
 
 const MAX_LINES = 4000;
 // 数据目录可能在启动后被注入，这里延迟计算
@@ -108,16 +109,16 @@ function resolveCommand(kind, options = {}) {
   if (kind === "preview") {
     return { command: "npm", args: ["run", "preview"], display: "npm run preview", shell: true };
   }
-  throw new HttpError(400, `未知任务类型：${kind}`);
+  throw new HttpError(400, t("server.procs.unknownTaskType", { kind }));
 }
 
 export function startTask(kind, options = {}) {
   if (state.status === "running") {
-    throw new HttpError(400, "已有任务在运行，请先停止");
+    throw new HttpError(400, t("server.procs.taskRunning"));
   }
   const root = getBlogRoot();
   if (!fs.existsSync(path.join(root, "package.json"))) {
-    throw new HttpError(400, "博客目录中找不到 package.json，请在设置里确认路径");
+    throw new HttpError(400, t("server.procs.packageJsonMissing"));
   }
   const { command, args, display, shell } = resolveCommand(kind, options);
   logs.length = 0;
@@ -155,7 +156,7 @@ export function startTask(kind, options = {}) {
     state.status = "exited";
     state.exitCode = code;
     state.endedAt = new Date().toISOString();
-    pushLog(`进程结束，退出码 ${code}`, "system");
+    pushLog(t("server.procs.processExited", { code }), "system");
     broadcast({ type: "status", status: state.status, kind, exitCode: code });
   });
 
@@ -164,10 +165,10 @@ export function startTask(kind, options = {}) {
 
 export function stopTask() {
   if (state.status !== "running" || !state.pid) {
-    throw new HttpError(400, "当前没有运行中的任务");
+    throw new HttpError(400, t("server.procs.noRunningTask"));
   }
   const pid = state.pid;
-  pushLog(`正在停止进程 ${pid}…`, "system");
+  pushLog(t("server.procs.stoppingProcess", { pid }), "system");
   if (process.platform === "win32") {
     spawn("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true });
   } else {

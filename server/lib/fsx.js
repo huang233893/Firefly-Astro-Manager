@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { t } from "./i18n.js";
 
 export class HttpError extends Error {
   constructor(status, message, detail) {
@@ -14,12 +15,12 @@ export class HttpError extends Error {
  */
 export function resolveInside(root, relPath) {
   if (typeof relPath !== "string" || relPath.length === 0) {
-    throw new HttpError(400, "缺少路径参数");
+    throw new HttpError(400, t("server.fsx.missingPathParam"));
   }
   const abs = path.resolve(root, relPath);
   const normalizedRoot = path.resolve(root);
   if (abs !== normalizedRoot && !abs.startsWith(normalizedRoot + path.sep)) {
-    throw new HttpError(400, `路径越界：${relPath}`);
+    throw new HttpError(400, t("server.fsx.pathOutOfBounds", { path: relPath }));
   }
   return abs;
 }
@@ -59,7 +60,7 @@ export async function moveFile(src, dest) {
     return;
   } catch (error) {
     if (!MOVE_FALLBACK_CODES.has(error.code)) {
-      throw new HttpError(500, `移动文件失败：${error.message}`, error.message);
+      throw new HttpError(500, t("server.fsx.moveFailed", { detail: error.message }), error.message);
     }
   }
   try {
@@ -74,7 +75,7 @@ export async function moveFile(src, dest) {
     await fs.rm(src, { force: true });
   } catch (error) {
     await fs.rm(dest, { force: true }).catch(() => {});
-    throw new HttpError(500, `跨磁盘移动文件失败：${error.message}`, error.message);
+    throw new HttpError(500, t("server.fsx.crossDiskMoveFailed", { detail: error.message }), error.message);
   }
 }
 

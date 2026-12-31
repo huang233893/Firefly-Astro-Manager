@@ -8,6 +8,7 @@ const { once } = require("node:events");
 const { spawn } = require("node:child_process");
 const { app, shell, session } = require("electron");
 const { autoUpdater } = require("electron-updater");
+const { t } = require("./i18n.cjs");
 
 const DEFAULT_REPO = { owner: "huang233893", repo: "Firefly-Astro-Manager" };
 
@@ -45,13 +46,13 @@ function isPortableBuild() {
 function friendlyError(error) {
   const raw = String(error?.message || error || "");
   const code = String(error?.code || "");
-  if (/sha512|checksum|integrity/i.test(raw)) return "更新包校验失败，可能下载不完整，请重试";
-  if (/403|rate limit/i.test(raw)) return "GitHub 接口访问受限（可能是请求过于频繁），请稍后再试或填写 GitHub Token";
-  if (/404|not found/i.test(raw) || /HttpError: 404/.test(raw)) return "未找到 Release（请确认仓库已发布版本）";
+  if (/sha512|checksum|integrity/i.test(raw)) return t("electron.updater.checksumIncomplete");
+  if (/403|rate limit/i.test(raw)) return t("electron.updater.rateLimited");
+  if (/404|not found/i.test(raw) || /HttpError: 404/.test(raw)) return t("electron.updater.releaseNotFoundHint");
   if (/ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNREFUSED|ECONNRESET|net::/i.test(raw) || /ENOTFOUND|ETIMEDOUT/i.test(code)) {
-    return "网络连接失败，无法访问 GitHub，请检查网络或代理设置";
+    return t("electron.updater.networkFailed");
   }
-  return raw || "检查更新失败";
+  return raw || t("electron.updater.checkFailedShort");
 }
 
 function parseReleaseNotes(notes) {
@@ -219,7 +220,7 @@ function createUpdater(hooks) {
       const notes = parseReleaseNotes(info?.releaseNotes);
       const mandatory = /\[(重要|强制更新|mandatory)\]/i.test(notes);
       const skipped = !mandatory && info?.version === config.skippedVersion;
-      persistResult(`发现新版本 v${info?.version || ""}`);
+      persistResult(t("electron.updater.foundNew", { version: info?.version || "" }));
       emit({
         status: "available",
         version: String(info?.version || ""),
@@ -238,7 +239,7 @@ function createUpdater(hooks) {
     });
 
     autoUpdater.on("update-not-available", () => {
-      persistResult(`已是最新版本 v${app.getVersion()}`);
+      persistResult(t("electron.updater.upToDate", { version: app.getVersion() }));
       emit({
         status: "not-available",
         version: "",
@@ -246,7 +247,7 @@ function createUpdater(hooks) {
         mandatory: false,
         skipped: false,
         error: "",
-        message: `已是最新版本 v${app.getVersion()}`,
+        message: t("electron.updater.upToDate", { version: app.getVersion() }),
       });
     });
 
@@ -273,7 +274,7 @@ function createUpdater(hooks) {
 
     autoUpdater.on("error", (error) => {
       const message = friendlyError(error);
-      persistResult(`检查更新失败：${message}`);
+      persistResult(t("electron.updater.checkFailed", { message }));
       emit({ status: "error", error: message });
     });
   }
@@ -282,7 +283,7 @@ function createUpdater(hooks) {
 
   async function check({ manual = false } = {}) {
     if (!state.supported) {
-      emit({ status: "dev", message: "开发模式不检查更新（打包后可用）" });
+      emit({ status: "dev", message: t("electron.updater.devMode") });
       return snapshot();
     }
     if (["checking", "downloading"].includes(state.status)) return snapshot();
@@ -303,7 +304,7 @@ function createUpdater(hooks) {
       await autoUpdater.checkForUpdates();
     } catch (error) {
       const message = friendlyError(error);
-      persistResult(`检查更新失败：${message}`);
+      persistResult(t("electron.updater.checkFailed", { message }));
       emit({ status: "error", error: message });
     }
     return snapshot();
@@ -328,7 +329,7 @@ function createUpdater(hooks) {
         const res = await fetcher(url, { headers });
         if (res.ok) return await res.json();
         if (res.status === 404) {
-          lastError = new Error(`未找到 Release（${url}）`);
+          lastError = new Error(t("electron.updater.releaseNotFoundWithUrl", { url }));
           continue;
         }
         if (res.status === 403) throw new Error("GitHub API 403 rate limit");
@@ -337,7 +338,7 @@ function createUpdater(hooks) {
         lastError = error;
       }
     }
-    throw lastError || new Error("未找到 Release");
+    throw lastError || new Error(t("electron.updater.releaseNotFound"));
   }
 
   async function verifySha256(filePath, fileName, assets, headers, fetcher) {
@@ -363,10 +364,10 @@ function createUpdater(hooks) {
       });
       if (hash !== expected) {
         fs.rmSync(filePath, { force: true });
-        throw new Error("更新包校验失败（SHA256 不匹配）");
+        throw new Error(t("electron.updater.checksumMismatch"));
       }
     } catch (error) {
-      if (/校验失败/.test(String(error?.message))) throw error;
+      if (/SHA256|校验失败|校驗失敗/.test(String(error?.message))) throw error;
     }
   }
 
@@ -380,7 +381,7 @@ function createUpdater(hooks) {
     const portable =
       assets.find((item) => /-portable\.exe$/i.test(item.name || "") && item.name.includes(version)) ||
       assets.find((item) => /-portable\.exe$/i.test(item.name || ""));
-    if (!portable) throw new Error(`Release v${version} 中没有便携版更新包`);
+    if (!portable) throw new Error(t("electron.updater.portableMissing", { version }));
     const total = Number(portable.size) || 0;
     const dir = path.join(os.tmpdir(), "firefly-astro-manager-update");
     fs.mkdirSync(dir, { recursive: true });
@@ -390,7 +391,7 @@ function createUpdater(hooks) {
     portableAbort = false;
     const downloadHeaders = { ...headers };
     const res = await fetcher(portable.browser_download_url, { headers: downloadHeaders });
-    if (!res.ok || !res.body) throw new Error(`下载更新包失败：HTTP ${res.status}`);
+    if (!res.ok || !res.body) throw new Error(t("electron.updater.downloadFailed", { status: res.status }));
     const stream = fs.createWriteStream(filePath);
     let transferred = 0;
     let lastTick = Date.now();
@@ -398,7 +399,7 @@ function createUpdater(hooks) {
     let speed = 0;
     try {
       for await (const chunk of res.body) {
-        if (portableAbort) throw new Error("已取消下载");
+        if (portableAbort) throw new Error(t("electron.updater.cancelled"));
         if (!stream.write(chunk)) await once(stream, "drain");
         transferred += chunk.length;
         const now = Date.now();
@@ -422,7 +423,7 @@ function createUpdater(hooks) {
     }
     await new Promise((resolve) => stream.end(resolve));
     await verifySha256(filePath, portable.name, assets, headers, fetcher);
-    persistResult(`已下载新版本 v${version}`);
+    persistResult(t("electron.updater.downloadedNew", { version }));
     emit({
       status: "downloaded",
       version,

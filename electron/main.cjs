@@ -8,6 +8,7 @@ const {
   shell,
   clipboard,
   nativeImage,
+  nativeTheme,
 } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
@@ -15,6 +16,8 @@ const net = require("node:net");
 const { execFileSync } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
 const { createUpdater, DEFAULT_UPDATE_CONFIG } = require("./updater.cjs");
+const i18n = require("./i18n.cjs");
+const t = i18n.t;
 
 const APP_NAME = "Firefly Astro Manager";
 const APP_ID = "com.supermini233.fireflyastromanager";
@@ -53,6 +56,45 @@ const DEFAULT_DESKTOP_CONFIG = {
 
 /** 更新系统（主进程模块实例，在 bootstrap 中创建） */
 let updater = null;
+
+/** 读取主题清单中的窗口底色；主题不存在时回退深色 */
+function themeWindowBackground() {
+  try {
+    const appearance = settingsModule?.getSettings?.().appearance || {};
+    let id = appearance.theme || "dark";
+    if (appearance.mode === "system") {
+      id = nativeTheme.shouldUseDarkColors ? appearance.systemDarkTheme || "dark" : appearance.systemLightTheme || "light";
+    }
+    const dataDir = path.join(app.getPath("userData"), "data");
+    const dirs = [path.join(dataDir, "themes", id), path.join(APP_ROOT, "themes", id)];
+    for (const dir of dirs) {
+      const manifestFile = path.join(dir, "theme.json");
+      if (!fs.existsSync(manifestFile)) continue;
+      const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+      const bg = manifest?.preview?.bg;
+      if (typeof bg === "string" && /^#[0-9a-fA-F]{3,8}$/.test(bg)) return bg;
+    }
+  } catch {
+    /* 忽略主题读取失败 */
+  }
+  return "#0f1115";
+}
+
+/** 按面板语言设置刷新主进程语言与菜单 */
+function refreshElectronLocale(setting) {
+  let language = setting;
+  if (language === undefined) {
+    try {
+      language = settingsModule?.getSettings?.().appearance?.language || "auto";
+    } catch {
+      language = "auto";
+    }
+  }
+  i18n.setLocaleSetting(language, app.getLocale());
+  if (app.isReady()) buildMenu();
+  if (tray) tray.setToolTip(APP_NAME);
+  return i18n.getLocale();
+}
 
 function desktopConfigFile() {
   return path.join(app.getPath("userData"), "desktop-config.json");
@@ -201,9 +243,9 @@ function remoteUrls() {
 
 function buildTrayMenu() {
   const items = [
-    { label: "显示主界面", click: () => showMainWindow() },
+    { label: t("electron.tray.show"), click: () => showMainWindow() },
     {
-      label: "在浏览器中打开",
+      label: t("electron.tray.openInBrowser"),
       click: () => {
         if (serverHandle?.url) shell.openExternal(serverHandle.url);
       },
@@ -212,7 +254,7 @@ function buildTrayMenu() {
   const urls = remoteUrls();
   if (urls.length) {
     items.push({
-      label: "复制远程访问地址",
+      label: t("electron.tray.copyRemoteUrls"),
       submenu: urls.map((url) => ({
         label: url,
         click: () => clipboard.writeText(url),
@@ -222,16 +264,16 @@ function buildTrayMenu() {
   items.push(
     { type: "separator" },
     {
-      label: "检查更新",
+      label: t("electron.tray.checkUpdates"),
       click: () => {
         showMainWindow();
         updater?.check({ manual: true });
       },
     },
-    { label: "打开数据目录", click: () => shell.openPath(path.join(app.getPath("userData"), "data")) },
+    { label: t("electron.tray.openDataDir"), click: () => shell.openPath(path.join(app.getPath("userData"), "data")) },
     { type: "separator" },
     { label: `${APP_NAME} · by Supermini233`, enabled: false },
-    { label: "退出", click: () => quitApp() },
+    { label: t("electron.tray.quit"), click: () => quitApp() },
   );
   return Menu.buildFromTemplate(items);
 }
@@ -272,7 +314,7 @@ function hideToTray() {
     try {
       tray.displayBalloon({
         title: APP_NAME,
-        content: "已最小化到托盘常驻，内嵌服务与远程访问仍在运行。单击托盘图标可重新打开，右键可退出。",
+        content: t("electron.tray.balloon"),
       });
     } catch {
       /* 部分系统不支持气泡提示，忽略 */
@@ -290,57 +332,57 @@ function quitApp() {
 function buildMenu() {
   const template = [
     {
-      label: "文件",
+      label: t("electron.menu.file"),
       submenu: [
         {
-          label: "重新加载界面",
+          label: t("electron.menu.reloadUi"),
           accelerator: "CmdOrCtrl+R",
           click: () => mainWindow?.webContents.reload(),
         },
         {
-          label: "打开数据目录",
+          label: t("electron.menu.openDataDir"),
           click: () => shell.openPath(path.join(app.getPath("userData"), "data")),
         },
         { type: "separator" },
         {
-          label: "退出",
+          label: t("electron.menu.quit"),
           accelerator: "CmdOrCtrl+Q",
           click: () => quitApp(),
         },
       ],
     },
     {
-      label: "编辑",
+      label: t("electron.menu.edit"),
       submenu: [
-        { label: "撤销", role: "undo" },
-        { label: "重做", role: "redo" },
+        { label: t("electron.menu.undo"), role: "undo" },
+        { label: t("electron.menu.redo"), role: "redo" },
         { type: "separator" },
-        { label: "剪切", role: "cut" },
-        { label: "复制", role: "copy" },
-        { label: "粘贴", role: "paste" },
-        { label: "全选", role: "selectAll" },
+        { label: t("electron.menu.cut"), role: "cut" },
+        { label: t("electron.menu.copy"), role: "copy" },
+        { label: t("electron.menu.paste"), role: "paste" },
+        { label: t("electron.menu.selectAll"), role: "selectAll" },
       ],
     },
     {
-      label: "视图",
+      label: t("electron.menu.view"),
       submenu: [
-        { label: "放大", role: "zoomIn" },
-        { label: "缩小", role: "zoomOut" },
-        { label: "重置缩放", role: "resetZoom" },
+        { label: t("electron.menu.zoomIn"), role: "zoomIn" },
+        { label: t("electron.menu.zoomOut"), role: "zoomOut" },
+        { label: t("electron.menu.resetZoom"), role: "resetZoom" },
         { type: "separator" },
-        { label: "切换全屏", role: "togglefullscreen" },
+        { label: t("electron.menu.toggleFullscreen"), role: "togglefullscreen" },
         {
-          label: "开发者工具",
+          label: t("electron.menu.devtools"),
           accelerator: "CmdOrCtrl+Shift+I",
           click: () => mainWindow?.webContents.toggleDevTools(),
         },
       ],
     },
     {
-      label: "帮助",
+      label: t("electron.menu.help"),
       submenu: [
         {
-          label: "检查更新",
+          label: t("electron.menu.checkUpdates"),
           click: () => {
             showMainWindow();
             updater?.check({ manual: true });
@@ -348,14 +390,13 @@ function buildMenu() {
         },
         { type: "separator" },
         {
-          label: `关于 ${APP_NAME}`,
+          label: t("electron.menu.aboutApp", { name: APP_NAME }),
           click: () => {
             dialog.showMessageBox(mainWindow, {
               type: "info",
-              title: "关于",
+              title: t("electron.menu.about"),
               message: `${APP_NAME} ${app.getVersion()}`,
-              detail:
-                "Firefly 主题 Astro 博客的本地运维桌面工具。\n作者：Supermini233\n",
+              detail: t("electron.menu.aboutDetail"),
             });
           },
         },
@@ -373,15 +414,14 @@ function promptCloseAction(win) {
   dialog
     .showMessageBox(win, {
       type: "question",
-      title: `关闭 ${APP_NAME}`,
-      message: "要隐藏到系统托盘继续运行，还是直接退出？",
-      detail:
-        "隐藏到托盘后，内嵌服务与 Web 远程访问会继续在后台运行；可随时单击托盘图标恢复窗口。\n勾选「记住我的选择」后不再询问，可随时在「设置 → 桌面与托盘」中修改。",
-      buttons: ["隐藏到托盘", "退出应用", "取消"],
+      title: t("electron.closePrompt.title", { name: APP_NAME }),
+      message: t("electron.closePrompt.message"),
+      detail: t("electron.closePrompt.detail"),
+      buttons: [t("electron.closePrompt.hideToTray"), t("electron.closePrompt.quit"), t("common.cancel")],
       defaultId: 0,
       cancelId: 2,
       noLink: true,
-      checkboxLabel: "记住我的选择",
+      checkboxLabel: t("electron.closePrompt.remember"),
       checkboxChecked: false,
     })
     .then(({ response, checkboxChecked }) => {
@@ -408,7 +448,7 @@ function createWindow(url, { startHidden = false } = {}) {
     minWidth: 1080,
     minHeight: 680,
     show: false,
-    backgroundColor: "#0f1115",
+    backgroundColor: themeWindowBackground(),
     title: APP_NAME,
     icon: fs.existsSync(iconFile) ? iconFile : undefined,
     autoHideMenuBar: true,
@@ -479,10 +519,10 @@ function registerIpc() {
   ipcMain.handle("desktop:pick-folder", async (event, options = {}) => {
     const win = BrowserWindow.fromWebContents(event.sender) || mainWindow;
     const result = await dialog.showOpenDialog(win, {
-      title: options.title || "选择博客根目录",
+      title: options.title || t("electron.pickFolderTitle"),
       defaultPath: options.defaultPath || undefined,
       properties: ["openDirectory"],
-      buttonLabel: "选择此目录",
+      buttonLabel: t("electron.pickFolderButton"),
     });
     if (result.canceled || !result.filePaths.length) return null;
     return result.filePaths[0];
@@ -517,6 +557,16 @@ function registerIpc() {
 
   ipcMain.handle("desktop:get-config", async () => desktopConfigPayload());
 
+  ipcMain.handle("desktop:set-locale", async (event, localeSetting) => refreshElectronLocale(localeSetting || "auto"));
+
+  ipcMain.handle("desktop:set-window-background", async (event, color) => {
+    const value = String(color || "");
+    if (mainWindow && !mainWindow.isDestroyed() && /^#[0-9a-fA-F]{3,8}$/.test(value)) {
+      mainWindow.setBackgroundColor(value);
+    }
+    return true;
+  });
+
   ipcMain.handle("desktop:set-config", async (event, patch = {}) => {
     const next = loadDesktopConfig();
     if (["ask", "tray", "quit"].includes(patch.closeAction)) next.closeAction = patch.closeAction;
@@ -530,7 +580,7 @@ function registerIpc() {
   ipcMain.handle("update:get-state", async () => updater?.getState() || null);
   ipcMain.handle("update:check", async () => (updater ? await updater.check({ manual: true }) : null));
   ipcMain.handle("update:download", async () => {
-    if (!updater) throw new Error("更新模块尚未初始化");
+    if (!updater) throw new Error(t("electron.updaterNotReady"));
     return await updater.download();
   });
   ipcMain.handle("update:install", async () => (updater ? updater.install() : false));
@@ -549,6 +599,7 @@ async function bootstrap() {
   // 先注入数据目录，再加载服务端模块，保证所有模块使用打包后的可写目录
   settingsModule = await import(pathToFileURL(path.join(APP_ROOT, "server", "settings.js")).href);
   settingsModule.setDataDir(dataDir);
+  refreshElectronLocale();
 
   serverModule = await import(pathToFileURL(path.join(APP_ROOT, "server", "index.js")).href);
   procsModule = await import(pathToFileURL(path.join(APP_ROOT, "server", "lib", "procs.js")).href);
@@ -590,6 +641,9 @@ async function bootstrap() {
 }
 
 if (gotLock) {
+  // 启动时先用系统语言，等读取到设置后再切换为用户选择的面板语言
+  i18n.setLocaleSetting("auto", app.getLocale());
+
   app.on("second-instance", () => {
     showMainWindow();
   });
@@ -600,7 +654,7 @@ if (gotLock) {
     try {
       await bootstrap();
     } catch (error) {
-      dialog.showErrorBox("启动失败", String(error?.stack || error?.message || error));
+      dialog.showErrorBox(t("electron.startFailed"), String(error?.stack || error?.message || error));
       app.quit();
     }
   });

@@ -1,4 +1,5 @@
 import { api } from "../api.js";
+import { t } from "../i18n.js";
 import {
   el,
   clear,
@@ -49,29 +50,29 @@ async function refresh(view, ctx, silent = false) {
 
 function renderInit(view, ctx) {
   const branchInput = el("input", { type: "text", value: "main" });
-  const remoteInput = el("input", { type: "text", placeholder: "https://github.com/用户名/仓库.git" });
-  const nameInput = el("input", { type: "text", placeholder: "提交作者名" });
-  const emailInput = el("input", { type: "text", placeholder: "提交邮箱" });
+  const remoteInput = el("input", { type: "text", placeholder: t("git.remotePlaceholder") });
+  const nameInput = el("input", { type: "text", placeholder: t("git.commitAuthorPlaceholder") });
+  const emailInput = el("input", { type: "text", placeholder: t("git.commitEmailLabel") });
 
   view.appendChild(
     el(
       "div",
       { class: "card", style: { maxWidth: "720px" } },
-      el("div", { class: "card-title" }, el("h2", {}, "初始化 Git 仓库")),
+      el("div", { class: "card-title" }, el("h2", {}, t("git.initTitle"))),
       el(
         "div",
         { class: "warn-box", style: { marginBottom: "14px" } },
-        "当前博客目录 D:\\Astroblogtest 还不是 Git 仓库，检测不到任何远端或分支。初始化后即可在面板里完成「提交 + 推送」，由 Vercel / Cloudflare 自动构建部署。",
+        t("git.initWarn"),
       ),
       el(
         "div",
         { class: "form-grid" },
-        el("div", { class: "form-row" }, field("主分支名", branchInput), field("远端地址（可留空）", remoteInput)),
-        el("div", { class: "form-row" }, field("提交用户名", nameInput, { hint: "git config user.name" }), field("提交邮箱", emailInput, { hint: "git config user.email" })),
+        el("div", { class: "form-row" }, field(t("git.mainBranchLabel"), branchInput), field(t("git.remoteUrlOptional"), remoteInput)),
+        el("div", { class: "form-row" }, field(t("git.commitUserLabel"), nameInput, { hint: "git config user.name" }), field(t("git.commitEmailLabel"), emailInput, { hint: "git config user.email" })),
         el(
           "div",
           { class: "hint-box" },
-          "如果远端仓库已有内容（例如从 Firefly 模板 Fork 而来），建议先初始化并添加远端，再执行一次「拉取」合并远程历史，避免强推覆盖。",
+          t("git.initHint"),
         ),
         el(
           "div",
@@ -92,7 +93,7 @@ function renderInit(view, ctx) {
                       userEmail: emailInput.value.trim(),
                     },
                   });
-                  toast("Git 仓库已初始化", "success");
+                  toast(t("git.initSuccess"), "success");
                   await refresh(view, ctx);
                 } catch (error) {
                   toast(error.message, "error", 6000);
@@ -101,9 +102,9 @@ function renderInit(view, ctx) {
                 }
               },
             },
-            "初始化仓库",
+            t("git.initSubmit"),
           ),
-          el("button", { class: "btn ghost", onclick: () => refresh(view, ctx) }, "重新检测"),
+          el("button", { class: "btn ghost", onclick: () => refresh(view, ctx) }, t("git.recheck")),
         ),
       ),
     ),
@@ -119,7 +120,7 @@ function renderDiff(diffText, title) {
     else if (line.startsWith("@@") || line.startsWith("diff ") || line.startsWith("index ")) cls = "meta";
     box.appendChild(el("div", { class: cls }, line || " "));
   }
-  modal({ title: title || "文件差异", wide: true, content: box });
+  modal({ title: title || t("git.diffTitle"), wide: true, content: box });
 }
 
 function render(view, ctx) {
@@ -137,7 +138,7 @@ function render(view, ctx) {
   const pushNow = async ({ localCommit = null } = {}) => {
     try {
       await api("/git/push", { method: "POST", body: {} });
-      toast("推送成功", "success");
+      toast(t("git.pushSuccess"), "success");
       state.message = "";
       state.selected.clear();
       await refresh(view, ctx);
@@ -152,7 +153,9 @@ function render(view, ctx) {
           el(
             "div",
             { class: "hint-box", style: { marginBottom: "10px" } },
-            `本地提交已成功${localCommit.hash ? `（${localCommit.hash}）` : ""}，改动已安全保存在本地仓库，只是推送到远端失败。修复下面的问题后点击「重试推送」即可，内容不会丢失。`,
+            localCommit.hash
+              ? t("git.localCommitSafeWithHash", { hash: localCommit.hash })
+              : t("git.localCommitSafe"),
           ),
         );
       } else if (ahead > 0) {
@@ -160,7 +163,7 @@ function render(view, ctx) {
           el(
             "div",
             { class: "hint-box", style: { marginBottom: "10px" } },
-            `工作区没有未提交的改动，但本地还有 ${ahead} 个提交尚未推送。`,
+            t("git.aheadHint", { count: ahead }),
           ),
         );
       }
@@ -171,13 +174,13 @@ function render(view, ctx) {
         blocks.push(el("pre", { class: "codeblock", style: { marginTop: "10px" } }, detail.command));
       }
       modal({
-        title: "推送失败（改动未丢失）",
+        title: t("git.pushFailedTitle"),
         wide: true,
         content: el("div", {}, blocks),
         actions: [
-          { label: "关闭", class: "ghost", onClick: () => {} },
+          { label: t("git.closeBtn"), class: "ghost", onClick: () => {} },
           {
-            label: "重试推送",
+            label: t("git.retryPush"),
             class: "primary",
             onClick: async () => {
               await pushNow({});
@@ -196,30 +199,30 @@ function render(view, ctx) {
       el(
         "div",
         { class: "stat" },
-        el("div", { class: "label" }, "当前分支"),
+        el("div", { class: "label" }, t("git.currentBranch")),
         el("div", { class: "value", style: { fontSize: "19px" } }, status.branch || "—"),
-        el("div", { class: "hint" }, status.hasUpstream ? `远端 ${status.remotes[0]?.name || "origin"}` : "还没设置上游分支"),
+        el("div", { class: "hint" }, status.hasUpstream ? t("git.remoteName", { name: status.remotes[0]?.name || "origin" }) : t("git.noUpstream")),
       ),
       el(
         "div",
         { class: "stat warn" },
-        el("div", { class: "label" }, "未提交改动"),
+        el("div", { class: "label" }, t("git.uncommittedChanges")),
         el("div", { class: "value" }, String(dirtyCount)),
-        el("div", { class: "hint" }, dirtyCount ? "需要提交后才会推送" : "工作区干净"),
+        el("div", { class: "hint" }, dirtyCount ? t("git.commitFirstHint") : t("git.cleanHint")),
       ),
       el(
         "div",
         { class: "stat" },
-        el("div", { class: "label" }, "领先 / 落后"),
+        el("div", { class: "label" }, t("git.aheadBehind")),
         el("div", { class: "value", style: { fontSize: "20px" } }, `↑${status.ahead} ↓${status.behind}`),
-        el("div", { class: "hint" }, "相对上游分支"),
+        el("div", { class: "hint" }, t("git.relativeUpstream")),
       ),
       el(
         "div",
         { class: "stat" },
-        el("div", { class: "label" }, "最近提交"),
+        el("div", { class: "label" }, t("git.recentCommits")),
         el("div", { class: "value", style: { fontSize: "16px" } }, status.lastCommit?.hash || "—"),
-        el("div", { class: "hint truncate", title: status.lastCommit?.subject || "" }, status.lastCommit?.subject || "暂无提交"),
+        el("div", { class: "hint truncate", title: status.lastCommit?.subject || "" }, status.lastCommit?.subject || t("git.noCommits")),
       ),
     ),
   );
@@ -229,7 +232,7 @@ function render(view, ctx) {
       el(
         "div",
         { class: "warn-box", style: { marginBottom: "14px", display: "flex", alignItems: "center", gap: "10px" } },
-        el("span", {}, `有 ${status.ahead} 个本地提交尚未推送到远端 ${status.remotes[0]?.name || "origin"}，改动已保存在本地，不会丢失。`),
+        el("span", {}, t("git.aheadWarn", { count: status.ahead, name: status.remotes[0]?.name || "origin" })),
         el("div", { class: "spacer" }),
         el(
           "button",
@@ -241,7 +244,7 @@ function render(view, ctx) {
               event.currentTarget.disabled = false;
             },
           },
-          "立即推送",
+          t("git.pushNow"),
         ),
       ),
     );
@@ -255,8 +258,8 @@ function render(view, ctx) {
       filesBox.appendChild(
         emptyState(
           status.ahead > 0
-            ? `没有未提交的改动，但有 ${status.ahead} 个本地提交尚未推送`
-            : "没有未提交的改动",
+            ? t("git.cleanWithAhead", { count: status.ahead })
+            : t("git.cleanEmpty"),
         ),
       );
       return;
@@ -271,9 +274,9 @@ function render(view, ctx) {
           "tr",
           {},
           el("th", { style: { width: "30px" } }, ""),
-          el("th", {}, "状态"),
-          el("th", {}, "文件"),
-          el("th", { class: "right" }, "操作"),
+          el("th", {}, t("git.colStatus")),
+          el("th", {}, t("git.colFile")),
+          el("th", { class: "right" }, t("git.colActions")),
         ),
       ),
       el(
@@ -311,13 +314,13 @@ function render(view, ctx) {
                   onclick: async () => {
                     try {
                       const result = await api("/git/diff", { query: { file: file.path } });
-                      renderDiff(result.diff || "（新文件暂无差异内容）", file.path);
+                      renderDiff(result.diff || t("git.newFileNoDiff"), file.path);
                     } catch (error) {
                       toast(error.message, "error");
                     }
                   },
                 },
-                "差异",
+                t("git.diffBtn"),
               ),
             ),
           );
@@ -328,7 +331,7 @@ function render(view, ctx) {
   };
   renderFiles();
 
-  const messageArea = el("textarea", { rows: 2, placeholder: "提交信息，例如 content: 新增 ACL 笔记" });
+  const messageArea = el("textarea", { rows: 2, placeholder: t("git.messagePlaceholder") });
   messageArea.value = state.message;
   messageArea.addEventListener("input", () => {
     state.message = messageArea.value;
@@ -350,24 +353,24 @@ function render(view, ctx) {
           hash: result.status?.lastCommit?.hash || "",
           subject: result.status?.lastCommit?.subject || state.message.trim(),
         };
-        toast("已提交到本地", "success");
+        toast(t("git.committedLocal"), "success");
         state.message = "";
         state.selected.clear();
         await refresh(view, ctx);
       } else if (!andPush) {
-        toast("没有需要提交的改动", "warn");
+        toast(t("git.nothingToCommit"), "warn");
         return;
       } else if (!((result.status?.ahead ?? state.status?.ahead ?? 0) > 0)) {
-        toast("没有需要提交或推送的改动", "warn");
+        toast(t("git.nothingToCommitOrPush"), "warn");
         return;
       } else {
         // 没有新改动，但本地已有未推送提交：直接继续推送
         const ahead = result.status?.ahead ?? state.status?.ahead ?? 0;
-        toast(`没有新改动，将推送已有的 ${ahead} 个本地提交`, "info");
+        toast(t("git.noNewChangesPushAhead", { count: ahead }), "info");
       }
     } catch (error) {
       modal({
-        title: "提交失败",
+        title: t("git.commitFailedTitle"),
         content: el(
           "div",
           {},
@@ -378,7 +381,7 @@ function render(view, ctx) {
       return;
     }
     if (andPush) {
-      toast("正在推送到远端…", "info");
+      toast(t("git.pushing"), "info");
       await pushNow({ localCommit });
     }
   };
@@ -389,7 +392,7 @@ function render(view, ctx) {
     el(
       "div",
       { class: "card-title" },
-      el("h2", {}, "改动与提交"),
+      el("h2", {}, t("git.changesTitle")),
       el(
         "div",
         { class: "row" },
@@ -399,11 +402,11 @@ function render(view, ctx) {
             class: "btn xs ghost",
             onclick: async () => {
               await api("/git/stage", { method: "POST", body: {} });
-              toast("已暂存全部改动", "success");
+              toast(t("git.stageAllSuccess"), "success");
               await refresh(view, ctx);
             },
           },
-          "全部暂存",
+          t("git.stageAll"),
         ),
         el(
           "button",
@@ -411,11 +414,11 @@ function render(view, ctx) {
             class: "btn xs ghost",
             onclick: async () => {
               await api("/git/unstage", { method: "POST", body: { paths: [...state.selected] } });
-              toast("已取消暂存", "success");
+              toast(t("git.unstageSuccess"), "success");
               await refresh(view, ctx);
             },
           },
-          "取消暂存",
+          t("git.unstage"),
         ),
       ),
     ),
@@ -426,7 +429,7 @@ function render(view, ctx) {
       el(
         "div",
         { class: "row wrap" },
-        el("span", { class: "tiny faint" }, "快捷模板："),
+        el("span", { class: "tiny faint" }, t("git.quickTemplates")),
         ["content: 新增文章", "content: 更新文章内容", "fix: 修正文章排版", "chore: 调整站点配置"].map((text) =>
           el(
             "button",
@@ -455,7 +458,7 @@ function render(view, ctx) {
               event.currentTarget.disabled = false;
             },
           },
-          "提交",
+          t("git.commitBtn"),
         ),
         el(
           "button",
@@ -467,11 +470,11 @@ function render(view, ctx) {
               event.currentTarget.disabled = false;
             },
           },
-          "提交并推送",
+          t("git.commitAndPush"),
         ),
         state.selected.size
-          ? el("span", { class: "tiny faint" }, `仅提交勾选的 ${state.selected.size} 个文件`)
-          : el("span", { class: "tiny faint" }, "未勾选文件时提交全部改动"),
+          ? el("span", { class: "tiny faint" }, t("git.onlySelected", { count: state.selected.size }))
+          : el("span", { class: "tiny faint" }, t("git.commitAllHint")),
         el("div", { class: "spacer" }),
         el(
           "button",
@@ -479,22 +482,22 @@ function render(view, ctx) {
             class: "btn ghost",
             onclick: async () => {
               const ok = await confirmDialog({
-                title: "从远端拉取",
-                message: `将执行 git pull --no-rebase origin ${status.branch}，本地有未提交改动时可能产生冲突。`,
-                confirmText: "拉取",
+                title: t("git.pullTitle"),
+                message: t("git.pullConfirmMessage", { branch: status.branch }),
+                confirmText: t("git.pullConfirm"),
               });
               if (!ok) return;
               try {
                 const result = await api("/git/pull", { method: "POST", body: {} });
-                toast("拉取完成", "success");
-                modal({ title: "拉取输出", content: el("pre", { class: "codeblock" }, result.output || "已是最新") });
+                toast(t("git.pullDone"), "success");
+                modal({ title: t("git.pullOutputTitle"), content: el("pre", { class: "codeblock" }, result.output || t("git.alreadyUpToDate")) });
                 await refresh(view, ctx);
               } catch (error) {
                 toast(error.message, "error", 7000);
               }
             },
           },
-          "拉取远端",
+          t("git.pullBtn"),
         ),
         el(
           "button",
@@ -506,7 +509,7 @@ function render(view, ctx) {
               event.currentTarget.disabled = false;
             },
           },
-          "仅推送",
+          t("git.pushOnly"),
         ),
       ),
     ),
@@ -519,11 +522,11 @@ function render(view, ctx) {
   const settingsCard = el(
     "div",
     { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, "远端与提交身份")),
+    el("div", { class: "card-title" }, el("h2", {}, t("git.remoteIdentityTitle"))),
     el(
       "div",
       { class: "form-grid" },
-      field("远端地址 origin", remoteInput),
+      field(t("git.remoteUrlOrigin"), remoteInput),
       el("div", { class: "form-row" }, field("user.name", nameInput), field("user.email", emailInput)),
       el(
         "div",
@@ -539,16 +542,16 @@ function render(view, ctx) {
                   method: "POST",
                   body: { userName: nameInput.value.trim(), userEmail: emailInput.value.trim() },
                 });
-                toast("已保存远端与身份", "success");
+                toast(t("git.savedRemoteIdentity"), "success");
                 await refresh(view, ctx);
               } catch (error) {
                 toast(error.message, "error", 6000);
               }
             },
           },
-          "保存设置",
+          t("git.saveSettings"),
         ),
-        el("button", { class: "btn ghost", onclick: () => refresh(view, ctx) }, "重新读取"),
+        el("button", { class: "btn ghost", onclick: () => refresh(view, ctx) }, t("git.reload")),
       ),
     ),
   );
@@ -561,27 +564,27 @@ function render(view, ctx) {
   };
   const remoteIsSsh = /^git@/i.test(remoteUrl) || /^ssh:\/\//i.test(remoteUrl);
   const remoteIsHttpsGithub = /^https?:\/\/(?:[^@/]+@)?github\.com\//i.test(remoteUrl);
-  const credUser = el("input", { type: "text", placeholder: "GitHub 用户名", value: status.user.name || "" });
-  const credToken = el("input", { type: "password", placeholder: "ghp_... 或 github_pat_..." });
+  const credUser = el("input", { type: "text", placeholder: t("git.githubUsername"), value: status.user.name || "" });
+  const credToken = el("input", { type: "password", placeholder: t("git.tokenPlaceholder") });
   const sshBlock = el(
     "div",
     { class: "tiny faint", style: { lineHeight: "1.8" } },
     sshInfo.hasKey
-      ? `已检测到 SSH 公钥：${sshInfo.keys.map((key) => key.name).join("、")}。请确认对应公钥已添加到 GitHub → Settings → SSH and GPG keys。`
-      : `尚未检测到 SSH 公钥。可在终端执行 ${sshInfo.suggestedCommand}，再把 ~/.ssh/id_ed25519.pub 内容添加到 GitHub → Settings → SSH and GPG keys。`,
+      ? t("git.sshKeyFound", { keys: sshInfo.keys.map((key) => key.name).join("、") })
+      : t("git.sshKeyMissing", { command: sshInfo.suggestedCommand }),
   );
   const credCard = el(
     "div",
     { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, "推送凭据（GitHub）")),
+    el("div", { class: "card-title" }, el("h2", {}, t("git.credentialsTitle"))),
     el(
       "div",
       { class: "tiny faint", style: { marginBottom: "10px", lineHeight: "1.8" } },
       remoteIsSsh
-        ? "当前远端使用 SSH 地址。"
+        ? t("git.remoteIsSsh")
         : remoteIsHttpsGithub
-          ? "GitHub 已不再支持用账号密码通过 HTTPS 推送，需要使用 Personal Access Token（PAT）。"
-          : "当前远端不是 GitHub HTTPS 地址；如推送需要登录，可在系统终端执行一次 git push 完成授权。",
+          ? t("git.httpsPatRequired")
+          : t("git.remoteNotGithubHttps"),
     ),
     el(
       "div",
@@ -590,11 +593,11 @@ function render(view, ctx) {
         ? el(
             "div",
             { class: "hint-box tiny" },
-            "生成 Token：GitHub → Settings → Developer settings → Personal access tokens；classic 勾选 repo，fine-grained 给 Contents 读写权限。Token 只会保存到系统凭据管理器，不会写入本软件配置。",
+            t("git.tokenHint"),
           )
         : null,
       remoteIsHttpsGithub
-        ? el("div", { class: "form-row" }, field("GitHub 用户名", credUser), field("Personal Access Token", credToken))
+        ? el("div", { class: "form-row" }, field(t("git.githubUsername"), credUser), field(t("git.patLabel"), credToken))
         : null,
       el(
         "div",
@@ -613,7 +616,7 @@ function render(view, ctx) {
                       body: { username: credUser.value.trim(), token: credToken.value.trim() },
                     });
                     credToken.value = "";
-                    toast("Token 已保存到系统凭据管理器，现在可以点击「仅推送」", "success", 4000);
+                    toast(t("git.tokenSaved"), "success", 4000);
                   } catch (error) {
                     toast(error.message, "error", 6000);
                   } finally {
@@ -621,7 +624,7 @@ function render(view, ctx) {
                   }
                 },
               },
-              "保存 Token",
+              t("git.saveToken"),
             )
           : null,
         remoteIsHttpsGithub
@@ -634,7 +637,7 @@ function render(view, ctx) {
                   button.disabled = true;
                   try {
                     const result = await api("/git/remote/ssh", { method: "POST", body: {} });
-                    toast(result.changed ? `远端已改为 ${result.url}` : "远端已经是 SSH 地址", "success", 4000);
+                    toast(result.changed ? t("git.remoteSwitchedToSsh", { url: result.url }) : t("git.remoteAlreadySsh"), "success", 4000);
                     await refresh(view, ctx);
                   } catch (error) {
                     toast(error.message, "error", 6000);
@@ -643,10 +646,10 @@ function render(view, ctx) {
                   }
                 },
               },
-              "改用 SSH",
+              t("git.switchToSsh"),
             )
           : null,
-        el("button", { class: "btn ghost", onclick: () => refresh(view, ctx) }, "重新检测"),
+        el("button", { class: "btn ghost", onclick: () => refresh(view, ctx) }, t("git.recheck")),
       ),
       remoteIsSsh || remoteIsHttpsGithub ? sshBlock : null,
     ),
@@ -655,7 +658,7 @@ function render(view, ctx) {
   const logCard = el(
     "div",
     { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, "最近提交")),
+    el("div", { class: "card-title" }, el("h2", {}, t("git.recentCommits"))),
     state.log.length
       ? el(
           "div",
@@ -670,7 +673,7 @@ function render(view, ctx) {
             ),
           ),
         )
-      : emptyState("还没有提交记录"),
+      : emptyState(t("git.noCommitHistory")),
   );
 
   view.appendChild(
@@ -684,6 +687,6 @@ function render(view, ctx) {
 }
 
 export async function mount(view, ctx) {
-  view.appendChild(loadingState("读取 git 状态…"));
+  view.appendChild(loadingState(t("git.loadingStatus")));
   await refresh(view, ctx, true);
 }

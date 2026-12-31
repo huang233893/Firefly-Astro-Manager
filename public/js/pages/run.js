@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { el, clear, badge, toast, loadingState, fmtDate } from "../ui.js";
+import { t } from "../i18n.js";
 
 const state = { status: null, source: null };
 
@@ -21,10 +22,19 @@ function paintStatus(view, ctx, status) {
     el(
       "div",
       { class: "row wrap" },
-      running ? badge("运行中", "green") : status.status === "exited" ? badge(`已结束（退出码 ${status.exitCode}）`, "warn") : badge("空闲", "gray"),
-      status.kind ? badge(status.kind === "dev" ? "开发服务器" : status.kind === "build" ? "构建" : "预览", "blue") : null,
+      running
+        ? badge(t("run.statusRunning"), "green")
+        : status.status === "exited"
+          ? badge(t("run.statusExited", { code: status.exitCode }), "warn")
+          : badge(t("run.statusIdle"), "gray"),
+      status.kind
+        ? badge(
+            status.kind === "dev" ? t("run.kindDev") : status.kind === "build" ? t("run.kindBuild") : t("run.kindPreview"),
+            "blue",
+          )
+        : null,
       status.pid ? el("span", { class: "tiny faint mono" }, `PID ${status.pid}`) : null,
-      status.startedAt ? el("span", { class: "tiny faint" }, `启动于 ${fmtDate(status.startedAt)}`) : null,
+      status.startedAt ? el("span", { class: "tiny faint" }, t("run.startedAt", { time: fmtDate(status.startedAt) })) : null,
     ),
   );
   if (status.command) {
@@ -81,7 +91,7 @@ function connectStream(view, ctx) {
 }
 
 export async function mount(view, ctx) {
-  view.appendChild(loadingState("读取任务状态…"));
+  view.appendChild(loadingState(t("run.loadingStatus")));
   const [status, probe] = await Promise.all([
     api("/run/status"),
     api("/run/probe").catch(() => ({ reachable: false, port: ctx.settings?.previewPort || 4321 })),
@@ -99,7 +109,7 @@ export async function mount(view, ctx) {
   const start = async (kind, force = false) => {
     try {
       await api("/run/start", { method: "POST", body: { kind, force } });
-      toast(`已启动 ${kind}${force ? "（--force 替换）" : ""}`, "success");
+      toast(force ? t("run.startedForced", { kind }) : t("run.started", { kind }), "success");
     } catch (error) {
       toast(error.message, "error", 6000);
     }
@@ -112,14 +122,14 @@ export async function mount(view, ctx) {
       el(
         "div",
         { class: "card-title" },
-        el("h2", {}, "任务状态"),
+        el("h2", {}, t("run.taskStatus")),
         el(
           "div",
           { class: "row" },
           el(
             "a",
             { class: "btn sm green", id: "previewLink", href: "#", target: "_blank", style: { display: "none" } },
-            "打开预览页面 ↗",
+            t("run.openPreview"),
           ),
         ),
       ),
@@ -128,17 +138,17 @@ export async function mount(view, ctx) {
         ? el(
             "div",
             { class: "hint-box", style: { marginTop: "10px" } },
-            `检测到 ${probe.port} 端口已有开发服务器在运行（可能是之前手动启动的 astro dev）。可直接打开预览；若要由面板接管，请点击「强制启动」替换它。`,
+            t("run.portInUse", { port: probe.port }),
           )
         : null,
       el(
         "div",
         { class: "row wrap", id: "runActions", style: { marginTop: "14px" } },
-        el("button", { class: "btn primary", "data-need": "idle", onclick: () => start("dev") }, "启动开发服务器"),
+        el("button", { class: "btn primary", "data-need": "idle", onclick: () => start("dev") }, t("run.startDev")),
         el(
           "button",
-          { class: "btn ghost", "data-need": "idle", onclick: () => start("dev", true), title: "等价于 astro dev --force，会替换已占用端口的实例" },
-          "强制启动（--force）",
+          { class: "btn ghost", "data-need": "idle", onclick: () => start("dev", true), title: t("run.forceStartTitle") },
+          t("run.forceStart"),
         ),
         el(
           "button",
@@ -148,16 +158,16 @@ export async function mount(view, ctx) {
             onclick: async () => {
               try {
                 await api("/run/stop", { method: "POST", body: {} });
-                toast("已发送停止指令", "success");
+                toast(t("run.stopSent"), "success");
               } catch (error) {
                 toast(error.message, "error");
               }
             },
           },
-          "停止",
+          t("run.stop"),
         ),
-        el("button", { class: "btn", "data-need": "idle", onclick: () => start("build") }, "执行构建"),
-        el("button", { class: "btn ghost", "data-need": "idle", onclick: () => start("preview") }, "预览已构建产物"),
+        el("button", { class: "btn", "data-need": "idle", onclick: () => start("build") }, t("run.build")),
+        el("button", { class: "btn ghost", "data-need": "idle", onclick: () => start("preview") }, t("run.preview")),
         el("div", { class: "spacer" }),
         el(
           "button",
@@ -168,13 +178,13 @@ export async function mount(view, ctx) {
               clear(consoleBox);
             },
           },
-          "清空日志",
+          t("run.clearLogs"),
         ),
       ),
       el(
         "div",
         { class: "hint-box", style: { marginTop: "12px" } },
-        "开发服务器使用博客自身 node_modules 里的 astro 可执行文件启动（默认 4321 端口）；构建执行博客 package.json 的 build 脚本，包含 LQIP、VNDB 封面、字体子集等预处理步骤，耗时可能较长。",
+        t("run.devHint"),
       ),
     ),
   );
@@ -186,8 +196,8 @@ export async function mount(view, ctx) {
       el(
         "div",
         { class: "card-title" },
-        el("h2", {}, "实时日志"),
-        el("span", { class: "tiny faint" }, "通过 SSE 实时推送，每 25 秒心跳保活"),
+        el("h2", {}, t("run.liveLogs")),
+        el("span", { class: "tiny faint" }, t("run.liveLogsHint")),
       ),
       consoleBox,
     ),

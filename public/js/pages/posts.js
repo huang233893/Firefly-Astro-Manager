@@ -1,4 +1,5 @@
 import { api } from "../api.js";
+import { t } from "../i18n.js";
 import {
   el,
   clear,
@@ -110,7 +111,7 @@ function renderList(view, ctx) {
 
     clear(listBox);
     if (!pageItems.length) {
-      listBox.appendChild(emptyState("没有符合条件的文章"));
+      listBox.appendChild(emptyState(t("posts.emptyList")));
     } else {
       const table = el(
         "table",
@@ -121,13 +122,13 @@ function renderList(view, ctx) {
           el(
             "tr",
             {},
-            el("th", {}, "标题 / 路径"),
-            el("th", {}, "分类"),
-            el("th", {}, "标签"),
-            el("th", {}, "发布时间"),
-            el("th", {}, "状态"),
-            el("th", { class: "right" }, "字数"),
-            el("th", { class: "right" }, "操作"),
+            el("th", {}, t("posts.colTitlePath")),
+            el("th", {}, t("posts.category")),
+            el("th", {}, t("posts.tags")),
+            el("th", {}, t("posts.publishedAt")),
+            el("th", {}, t("posts.status")),
+            el("th", { class: "right" }, t("posts.words")),
+            el("th", { class: "right" }, t("posts.actions")),
           ),
         ),
         el(
@@ -146,7 +147,7 @@ function renderList(view, ctx) {
                   el(
                     "b",
                     { style: { cursor: "pointer" }, onclick: () => ctx.navigate("posts", { edit: item.relPath }) },
-                    item.title || "（无标题）",
+                    item.title || t("posts.untitled"),
                   ),
                   el("span", { class: "tiny faint mono truncate" }, item.shortPath),
                 ),
@@ -169,17 +170,17 @@ function renderList(view, ctx) {
                 el(
                   "div",
                   { class: "row", style: { gap: "4px" } },
-                  item.draft ? badge("草稿", "warn") : badge("已发布", "green"),
-                  item.pinned ? badge("置顶", "blue") : null,
-                  item.encrypted ? badge("加密", "red") : null,
-                  item.broken ? badge("异常", "red") : null,
+                  item.draft ? badge(t("posts.statusDraft"), "warn") : badge(t("posts.statusPublished"), "green"),
+                  item.pinned ? badge(t("posts.pinnedBadge"), "blue") : null,
+                  item.encrypted ? badge(t("posts.encryptedBadge"), "red") : null,
+                  item.broken ? badge(t("posts.brokenBadge"), "red") : null,
                 ),
               ),
               el("td", { class: "right small faint" }, String(item.words)),
               el(
                 "td",
                 { class: "actions" },
-                el("button", { class: "btn xs", onclick: () => ctx.navigate("posts", { edit: item.relPath }) }, "编辑"),
+                el("button", { class: "btn xs", onclick: () => ctx.navigate("posts", { edit: item.relPath }) }, t("posts.edit")),
                 el(
                   "button",
                   {
@@ -187,7 +188,7 @@ function renderList(view, ctx) {
                     onclick: async () => {
                       try {
                         const result = await api("/posts/duplicate", { method: "POST", body: { relPath: item.relPath } });
-                        toast("已创建副本（草稿）", "success");
+                        toast(t("posts.duplicateCreated"), "success");
                         await loadAll();
                         renderRows();
                         ctx.navigate("posts", { edit: result.relPath });
@@ -196,7 +197,7 @@ function renderList(view, ctx) {
                       }
                     },
                   },
-                  "副本",
+                  t("posts.duplicate"),
                 ),
                 el(
                   "button",
@@ -204,15 +205,15 @@ function renderList(view, ctx) {
                     class: "btn xs danger",
                     onclick: async () => {
                       const ok = await confirmDialog({
-                        title: "删除文章",
-                        message: `将把《${item.title}》移动到回收站，可在备份页恢复。确定继续？`,
-                        confirmText: "移入回收站",
+                        title: t("posts.deleteTitle"),
+                        message: t("posts.deleteConfirmList", { title: item.title }),
+                        confirmText: t("posts.moveToTrash"),
                         danger: true,
                       });
                       if (!ok) return;
                       try {
                         await api("/posts", { method: "DELETE", body: { relPath: item.relPath, mode: "trash" } });
-                        toast("已移入回收站", "success");
+                        toast(t("posts.movedToTrash"), "success");
                         await loadAll();
                         renderRows();
                       } catch (error) {
@@ -220,7 +221,7 @@ function renderList(view, ctx) {
                       }
                     },
                   },
-                  "删除",
+                  t("posts.delete"),
                 ),
               ),
             ),
@@ -232,7 +233,11 @@ function renderList(view, ctx) {
 
     clear(pagerBox);
     pagerBox.appendChild(
-      el("span", {}, `共 ${filteredItems.length} 篇 · 第 ${state.page}/${totalPages} 页`),
+      el(
+        "span",
+        {},
+        t("posts.pagerSummary", { count: filteredItems.length, page: state.page, total: totalPages }),
+      ),
     );
     pagerBox.appendChild(
       el(
@@ -245,7 +250,7 @@ function renderList(view, ctx) {
             renderRows();
           },
         },
-        "上一页",
+        t("posts.prevPage"),
       ),
     );
     pagerBox.appendChild(
@@ -259,14 +264,14 @@ function renderList(view, ctx) {
             renderRows();
           },
         },
-        "下一页",
+        t("posts.nextPage"),
       ),
     );
   };
 
   const searchInput = el("input", {
     type: "text",
-    placeholder: "搜索标题、简介、标签或路径…",
+    placeholder: t("posts.searchPlaceholder"),
     value: state.query.q,
   });
   searchInput.addEventListener(
@@ -287,7 +292,7 @@ function renderList(view, ctx) {
         renderRows();
       },
     },
-    el("option", { value: "" }, "全部分类"),
+    el("option", { value: "" }, t("posts.allCategories")),
     state.categories.map((name) =>
       el("option", { value: name, selected: state.query.category === name }, name),
     ),
@@ -302,7 +307,7 @@ function renderList(view, ctx) {
         renderRows();
       },
     },
-    el("option", { value: "" }, "全部标签"),
+    el("option", { value: "" }, t("posts.allTags")),
     state.tags.map((name) => el("option", { value: name, selected: state.query.tag === name }, name)),
   );
 
@@ -315,9 +320,9 @@ function renderList(view, ctx) {
         renderRows();
       },
     },
-    el("option", { value: "" }, "全部状态"),
-    el("option", { value: "false", selected: state.query.draft === "false" }, "仅已发布"),
-    el("option", { value: "true", selected: state.query.draft === "true" }, "仅草稿"),
+    el("option", { value: "" }, t("posts.allStatus")),
+    el("option", { value: "false", selected: state.query.draft === "false" }, t("posts.onlyPublished")),
+    el("option", { value: "true", selected: state.query.draft === "true" }, t("posts.onlyDrafts")),
   );
 
   const sortSelect = el(
@@ -328,10 +333,10 @@ function renderList(view, ctx) {
         renderRows();
       },
     },
-    el("option", { value: "published-desc", selected: state.query.sort === "published-desc" }, "发布时间 ↓"),
-    el("option", { value: "published-asc", selected: state.query.sort === "published-asc" }, "发布时间 ↑"),
-    el("option", { value: "updated", selected: state.query.sort === "updated" }, "文件修改时间"),
-    el("option", { value: "title", selected: state.query.sort === "title" }, "标题"),
+    el("option", { value: "published-desc", selected: state.query.sort === "published-desc" }, t("posts.sortPublishedDesc")),
+    el("option", { value: "published-asc", selected: state.query.sort === "published-asc" }, t("posts.sortPublishedAsc")),
+    el("option", { value: "updated", selected: state.query.sort === "updated" }, t("posts.sortUpdated")),
+    el("option", { value: "title", selected: state.query.sort === "title" }, t("posts.sortTitle")),
   );
 
   view.appendChild(
@@ -343,8 +348,8 @@ function renderList(view, ctx) {
       tagSelect,
       draftSelect,
       sortSelect,
-      el("button", { class: "btn primary", onclick: () => openCreate(ctx) }, "＋ 新建文章"),
-      el("button", { class: "btn ghost", onclick: () => ctx.navigate("validate") }, "内容体检"),
+      el("button", { class: "btn primary", onclick: () => openCreate(ctx) }, t("posts.newPost")),
+      el("button", { class: "btn ghost", onclick: () => ctx.navigate("validate") }, t("posts.contentCheck")),
     ),
   );
   view.appendChild(listBox);
@@ -355,24 +360,24 @@ function renderList(view, ctx) {
 /* ------------------------- 新建文章 ------------------------- */
 
 function openCreate(ctx) {
-  const titleInput = el("input", { type: "text", placeholder: "例如：ACL基础" });
+  const titleInput = el("input", { type: "text", placeholder: t("posts.createTitlePlaceholder") });
   const dirInput = el("input", {
     type: "text",
-    placeholder: "例如：CCNA 或 others/2026",
+    placeholder: t("posts.createDirPlaceholder"),
     list: "dir-options",
   });
-  const nameInput = el("input", { type: "text", placeholder: "文件名，可留空自动使用标题" });
+  const nameInput = el("input", { type: "text", placeholder: t("posts.createFileNamePlaceholder") });
   const publishedInput = el("input", { type: "datetime-local", value: nowLocalInput() });
-  const categoryInput = el("input", { type: "text", placeholder: "例如：思科", list: "category-options" });
-  const tagsBox = chipsInput([], () => {}, "网络, CCNA");
-  const descInput = el("textarea", { rows: 2, placeholder: "列表页与 SEO 摘要" });
-  const imageInput = el("input", { type: "text", placeholder: "封面图 URL 或 /uploads/…" });
+  const categoryInput = el("input", { type: "text", placeholder: t("posts.createCategoryPlaceholder"), list: "category-options" });
+  const tagsBox = chipsInput([], () => {}, t("posts.createTagsPlaceholder"));
+  const descInput = el("textarea", { rows: 2, placeholder: t("posts.createDescPlaceholder") });
+  const imageInput = el("input", { type: "text", placeholder: t("posts.createImagePlaceholder") });
   const templateSelect = el(
     "select",
     {},
-    el("option", { value: "blank" }, "空白模板"),
-    el("option", { value: "tech" }, "技术文章（背景 / 实现 / 小结）"),
-    el("option", { value: "note" }, "随笔记录（前言 / 正文）"),
+    el("option", { value: "blank" }, t("posts.templateBlank")),
+    el("option", { value: "tech" }, t("posts.templateTech")),
+    el("option", { value: "note" }, t("posts.templateNote")),
   );
   const draftCheck = el("input", { type: "checkbox" });
 
@@ -386,32 +391,32 @@ function openCreate(ctx) {
   const body = el(
     "div",
     { class: "form-grid" },
-    field("文章标题", titleInput, { required: true }),
+    field(t("posts.fieldTitle"), titleInput, { required: true }),
     el(
       "div",
       { class: "form-row" },
-      field("所在目录", dirInput, { hint: "对应 src/content/posts 下的子目录" }),
-      field("文件名", nameInput, { hint: "决定文章 URL，建议英文短横线" }),
+      field(t("posts.fieldDir"), dirInput, { hint: t("posts.fieldDirHint") }),
+      field(t("posts.fieldFileName"), nameInput, { hint: t("posts.fieldFileNameHint") }),
     ),
     el(
       "div",
       { class: "form-row" },
-      field("发布时间", publishedInput),
-      field("分类", categoryInput),
+      field(t("posts.publishedAt"), publishedInput),
+      field(t("posts.category"), categoryInput),
     ),
-    field("标签", tagsBox),
-    field("简介 description", descInput),
-    field("封面 image", imageInput),
+    field(t("posts.tags"), tagsBox),
+    field(t("posts.fieldDescription"), descInput),
+    field(t("posts.fieldImage"), imageInput),
     el(
       "div",
       { class: "row" },
-      el("div", { class: "grow" }, field("正文模板", templateSelect)),
-      el("label", { class: "chk-row", style: { marginTop: "16px" } }, draftCheck, "创建为草稿"),
+      el("div", { class: "grow" }, field(t("posts.fieldTemplate"), templateSelect)),
+      el("label", { class: "chk-row", style: { marginTop: "16px" } }, draftCheck, t("posts.createAsDraft")),
     ),
     el(
       "div",
       { class: "hint-box" },
-      "文件会写入 src/content/posts/<目录>/<文件名>.md，并自动生成 slug 字段（不含扩展名），frontmatter 顺序与该博客既有文章保持一致。",
+      t("posts.createHint"),
     ),
     el(
       "datalist",
@@ -426,18 +431,18 @@ function openCreate(ctx) {
   );
 
   modal({
-    title: "新建文章",
+    title: t("posts.createModalTitle"),
     wide: true,
     content: body,
     actions: [
-      { label: "取消", class: "ghost" },
+      { label: t("common.cancel"), class: "ghost" },
       {
-        label: "创建并编辑",
+        label: t("posts.createAndEdit"),
         class: "primary",
         onClick: async () => {
           const title = titleInput.value.trim();
           if (!title) {
-            toast("请填写文章标题", "error");
+            toast(t("posts.titleRequired"), "error");
             return false;
           }
           const result = await api("/posts", {
@@ -455,7 +460,7 @@ function openCreate(ctx) {
               content: TEMPLATES[templateSelect.value] || "",
             },
           });
-          toast("文章已创建", "success");
+          toast(t("posts.created"), "success");
           await loadAll();
           ctx.navigate("posts", { edit: result.relPath });
         },
@@ -468,7 +473,7 @@ function openCreate(ctx) {
 
 async function renderEditor(view, ctx, relPath) {
   clear(view);
-  view.appendChild(loadingState("正在读取文章…"));
+  view.appendChild(loadingState(t("posts.loadingPost")));
   const detail = await api("/posts/one", { query: { path: relPath } });
   const data = detail.data || {};
   const original = { data: JSON.parse(JSON.stringify(data)), content: detail.content };
@@ -546,7 +551,7 @@ async function renderEditor(view, ctx, relPath) {
         a{color:#2563eb}
       </style></head><body>${result.html}</body></html>`;
     } catch {
-      previewFrame.srcdoc = "<p style='padding:20px;color:#b00'>预览渲染失败</p>";
+      previewFrame.srcdoc = `<p style='padding:20px;color:#b00'>${t("posts.previewFailed")}</p>`;
     }
   };
 
@@ -579,14 +584,14 @@ async function renderEditor(view, ctx, relPath) {
     el("button", { class: "btn xs ghost", onclick: () => insert("*", "*", "斜体") }, "I"),
     el("button", { class: "btn xs ghost", onclick: () => insert("## ", "", "小标题") }, "H2"),
     el("button", { class: "btn xs ghost", onclick: () => insert("### ", "", "小节") }, "H3"),
-    el("button", { class: "btn xs ghost", onclick: () => insert("[", "](https://)", "链接文字") }, "链接"),
+    el("button", { class: "btn xs ghost", onclick: () => insert("[", "](https://)", "链接文字") }, t("posts.toolbarLink")),
     el(
       "button",
       { class: "btn xs ghost", onclick: () => insert("![", "](https://)", "图片描述") },
-      "图片",
+      t("posts.toolbarImage"),
     ),
-    el("button", { class: "btn xs ghost", onclick: () => insert("\n```bash\n", "\n```\n", "命令") }, "代码块"),
-    el("button", { class: "btn xs ghost", onclick: () => insert("- ", "", "列表项") }, "列表"),
+    el("button", { class: "btn xs ghost", onclick: () => insert("\n```bash\n", "\n```\n", "命令") }, t("posts.toolbarCode")),
+    el("button", { class: "btn xs ghost", onclick: () => insert("- ", "", "列表项") }, t("posts.toolbarList")),
     el(
       "button",
       { class: "btn xs ghost", onclick: () => insert("> [!NOTE]\n> ", "", "提示内容") },
@@ -604,7 +609,7 @@ async function renderEditor(view, ctx, relPath) {
           renderPreview();
         },
       },
-      "预览",
+      t("posts.toolbarPreview"),
     ),
   );
 
@@ -614,7 +619,7 @@ async function renderEditor(view, ctx, relPath) {
   const dirtyFlag = el(
     "span",
     { id: "dirtyFlag", class: "badge warn", style: { display: "none" } },
-    "未保存",
+    t("posts.unsaved"),
   );
 
   const save = async (silent = false) => {
@@ -640,14 +645,14 @@ async function renderEditor(view, ctx, relPath) {
     if (updateStamp) payloadData.updated = nowLocalInput();
     else payloadData.updated = "";
     if (!payloadData.title) {
-      toast("标题不能为空", "error");
+      toast(t("posts.titleEmpty"), "error");
       return false;
     }
     try {
       await api("/posts", { method: "PUT", body: { relPath, data: payloadData, content: textarea.value } });
       dirty = false;
       dirtyFlag.style.display = "none";
-      if (!silent) toast("已保存", "success");
+      if (!silent) toast(t("posts.saved"), "success");
       await loadAll();
       return true;
     } catch (error) {
@@ -659,9 +664,9 @@ async function renderEditor(view, ctx, relPath) {
   const back = async () => {
     if (dirty) {
       const ok = await confirmDialog({
-        title: "有未保存的修改",
-        message: "离开后本次修改会丢失，确定返回列表吗？",
-        confirmText: "放弃修改并返回",
+        title: t("posts.unsavedTitle"),
+        message: t("posts.unsavedMessage"),
+        confirmText: t("posts.discardAndBack"),
         danger: true,
       });
       if (!ok) return;
@@ -672,7 +677,7 @@ async function renderEditor(view, ctx, relPath) {
   const openHistory = async () => {
     const result = await api("/posts/history", { query: { path: relPath } });
     const listBox = el("div", {});
-    if (!result.items.length) listBox.appendChild(emptyState("还没有历史版本（首次保存后会生成）"));
+    if (!result.items.length) listBox.appendChild(emptyState(t("posts.historyEmpty")));
     const viewer = el("div", {});
     for (const item of result.items) {
       listBox.appendChild(
@@ -691,7 +696,7 @@ async function renderEditor(view, ctx, relPath) {
                 viewer.appendChild(el("pre", { class: "codeblock" }, data.raw.slice(0, 6000)));
               },
             },
-            "查看",
+            t("posts.view"),
           ),
           el(
             "button",
@@ -699,49 +704,49 @@ async function renderEditor(view, ctx, relPath) {
               class: "btn xs",
               onclick: async () => {
                 const ok = await confirmDialog({
-                  title: "恢复历史版本",
-                  message: `将用 ${item.id} 版本覆盖当前文件，当前内容会先进入历史记录。`,
-                  confirmText: "恢复",
+                  title: t("posts.restoreHistoryTitle"),
+                  message: t("posts.restoreConfirmMessage", { id: item.id }),
+                  confirmText: t("posts.restore"),
                 });
                 if (!ok) return;
                 await api("/posts/history/restore", {
                   method: "POST",
                   body: { path: relPath, id: item.id },
                 });
-                toast("已恢复历史版本", "success");
+                toast(t("posts.restored"), "success");
                 ctx.navigate("posts", { edit: relPath });
               },
             },
-            "恢复",
+            t("posts.restore"),
           ),
         ),
       );
     }
-    modal({ title: "历史版本", wide: true, content: el("div", {}, listBox, viewer) });
+    modal({ title: t("posts.history"), wide: true, content: el("div", {}, listBox, viewer) });
   };
 
   const openRename = () => {
     const input = el("input", { type: "text", value: detail.shortPath });
     modal({
-      title: "重命名 / 移动文章",
+      title: t("posts.renameTitle"),
       content: el(
         "div",
         { class: "form-grid" },
-        field("新路径（相对 src/content/posts）", input, {
-          hint: "例如 CCNA/acl-basics.md。文章 URL 会随文件路径变化，slug 会自动同步。",
+        field(t("posts.renameField"), input, {
+          hint: t("posts.renameHint"),
         }),
       ),
       actions: [
-        { label: "取消", class: "ghost" },
+        { label: t("common.cancel"), class: "ghost" },
         {
-          label: "确认修改",
+          label: t("posts.renameConfirm"),
           class: "primary",
           onClick: async () => {
             const result = await api("/posts/rename", {
               method: "POST",
               body: { relPath, newPath: input.value.trim() },
             });
-            toast("已重命名", "success");
+            toast(t("posts.renamed"), "success");
             await loadAll();
             ctx.navigate("posts", { edit: result.newRelPath });
           },
@@ -757,12 +762,12 @@ async function renderEditor(view, ctx, relPath) {
     el(
       "div",
       { class: "form-grid" },
-      field("标题 title", titleInput, { required: true }),
+      field(t("posts.fieldTitleLabel"), titleInput, { required: true }),
       el(
         "div",
         { class: "form-row" },
-        field("发布 published", publishedInput),
-        field("更新 updated", updatedInput),
+        field(t("posts.fieldPublishedLabel"), publishedInput),
+        field(t("posts.fieldUpdatedLabel"), updatedInput),
       ),
       el(
         "label",
@@ -774,24 +779,24 @@ async function renderEditor(view, ctx, relPath) {
             updateStamp = event.target.checked;
           },
         }),
-        "保存时把 updated 设为当前时间",
+        t("posts.updateStampLabel"),
       ),
-      field("分类 category", categoryInput),
-      field("标签 tags", tagsBox),
-      field("简介 description", descInput),
-      field("封面 image", imageInput),
-      field("slug", slugInput, { hint: "主题已按文件路径生成 URL，此字段仅作兼容保留" }),
+      field(t("posts.fieldCategoryLabel"), categoryInput),
+      field(t("posts.fieldTagsLabel"), tagsBox),
+      field(t("posts.fieldDescription"), descInput),
+      field(t("posts.fieldImage"), imageInput),
+      field("slug", slugInput, { hint: t("posts.slugHint") }),
       el(
         "div",
         { class: "row wrap", style: { gap: "14px" } },
-        el("label", { class: "chk-row" }, draftCheck, "草稿 draft"),
-        el("label", { class: "chk-row" }, pinnedCheck, "置顶 pinned"),
-        el("label", { class: "chk-row" }, commentCheck, "允许评论"),
+        el("label", { class: "chk-row" }, draftCheck, t("posts.draftLabel")),
+        el("label", { class: "chk-row" }, pinnedCheck, t("posts.pinnedLabel")),
+        el("label", { class: "chk-row" }, commentCheck, t("posts.allowComments")),
       ),
       el(
         "details",
         {},
-        el("summary", { class: "small muted", style: { cursor: "pointer", padding: "4px 0" } }, "更多字段（语言 / 作者 / 加密 / 版权）"),
+        el("summary", { class: "small muted", style: { cursor: "pointer", padding: "4px 0" } }, t("posts.moreFields")),
         el(
           "div",
           { class: "form-grid", style: { marginTop: "10px" } },
@@ -817,7 +822,7 @@ async function renderEditor(view, ctx, relPath) {
         "div",
         { class: "hint-box" },
         el("div", { class: "mono tiny" }, detail.shortPath),
-        el("div", { style: { marginTop: "4px" } }, `访问路径：${detail.urls.path}`),
+        el("div", { style: { marginTop: "4px" } }, t("posts.accessPath", { path: detail.urls.path })),
       ),
     ),
   );
@@ -825,11 +830,11 @@ async function renderEditor(view, ctx, relPath) {
   const actions = el(
     "div",
     { class: "editor-actions" },
-    el("button", { class: "btn ghost", onclick: back }, "← 返回列表"),
-    el("button", { class: "btn primary", onclick: () => save() }, "保存 (Ctrl+S)"),
-    el("button", { class: "btn", onclick: openHistory }, "历史版本"),
-    el("button", { class: "btn ghost", onclick: openRename }, "重命名 / 移动"),
-    el("button", { class: "btn ghost", onclick: () => copyText(detail.urls.path) }, "复制访问路径"),
+    el("button", { class: "btn ghost", onclick: back }, t("posts.backToList")),
+    el("button", { class: "btn primary", onclick: () => save() }, t("posts.saveShortcut")),
+    el("button", { class: "btn", onclick: openHistory }, t("posts.history")),
+    el("button", { class: "btn ghost", onclick: openRename }, t("posts.renameShort")),
+    el("button", { class: "btn ghost", onclick: () => copyText(detail.urls.path) }, t("posts.copyPath")),
     el("div", { class: "spacer" }),
     el(
       "button",
@@ -837,19 +842,19 @@ async function renderEditor(view, ctx, relPath) {
         class: "btn",
         onclick: async () => {
           const ok = await confirmDialog({
-            title: "删除文章",
-            message: `将把《${detail.data.title}》移动到回收站，可在「备份恢复」页面找回。`,
-            confirmText: "移入回收站",
+            title: t("posts.deleteTitle"),
+            message: t("posts.deleteConfirmEditor", { title: detail.data.title }),
+            confirmText: t("posts.moveToTrash"),
             danger: true,
           });
           if (!ok) return;
           await api("/posts", { method: "DELETE", body: { relPath, mode: "trash" } });
-          toast("已移入回收站", "success");
+          toast(t("posts.movedToTrash"), "success");
           await loadAll();
           ctx.navigate("posts");
         },
       },
-      "删除",
+      t("posts.delete"),
     ),
   );
 
@@ -866,8 +871,8 @@ async function renderEditor(view, ctx, relPath) {
         el(
           "div",
           { class: "card-title" },
-          el("h2", {}, "正文 Markdown"),
-          el("span", { class: "tiny faint" }, `${textarea.value.length} 字符`),
+          el("h2", {}, t("posts.bodyMarkdown")),
+          el("span", { class: "tiny faint" }, t("posts.charCount", { count: textarea.value.length })),
         ),
         el("div", { class: "md-editor" }, mdToolbar, bodyBlock),
       ),

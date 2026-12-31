@@ -1,0 +1,126 @@
+/*
+ * Firefly Astro Manager · 官方暗色主题（dark）
+ *
+ * 主题编写说明：
+ * 1. 这是默认主题，也是编写自定义主题的最佳模板。复制整个目录到 data/themes/<你的主题 id>/，
+ *    修改 theme.json 的 id / name 后即可在「外观」页面看到并选用。
+ * 2. 以下 :root 中的所有令牌都可以直接改值；面板的布局由 public/css/app.css 负责，
+ *    颜色、圆角、字体、阴影全部来自这里的令牌。
+ * 3. 如需更彻底的效果（改布局、加背景图、改组件样式），直接在 theme.css 末尾追加 CSS 规则即可，
+ *    theme.css 在 app.css 之后加载，会覆盖同名规则。可覆盖的类名以 public/css/app.css 为准。
+ * 4. 颜色令牌中的 `color-mix()` 派生色写在 app.css 内，会随核心色自动变化。
+ */
+:root {
+  color-scheme: dark;
+
+  /* ---------- 页面与表面 ---------- */
+  --bg: #0a0c11;
+  --sidebar-bg: linear-gradient(180deg, #0e1117, #0b0e14);
+  --topbar-bg: rgba(14, 17, 23, 0.9);
+  --topbar-bg-mobile: rgba(10, 12, 17, 0.94);
+  --overlay-bg: rgba(4, 6, 10, 0.72);
+  --overlay-bg-soft: rgba(4, 6, 10, 0.6);
+  --panel: #11141b;
+  --panel-2: #161a23;
+  --panel-3: #1c2130;
+  --stat-bg: linear-gradient(160deg, #141924, #10131a);
+  --input-bg: #0d1118;
+  --button-bg: #182030;
+  --button-bg-hover: #1e2839;
+  --button-ghost-hover: #161d29;
+  --chip-bg: #131822;
+  --badge-bg: #151b26;
+  --row-hover: #151a24;
+  --row-hover-alt: #161c27;
+  --subtle-bg: #141a24;
+  --table-head-bg: #12161f;
+  --code-bg: #0b0f16;
+  --console-bg: #05070a;
+  --editor-bg: #0c1017;
+  --preview-panel-bg: #0f131b;
+  --preview-bg: #ffffff;
+  --qr-bg: #ffffff;
+  --media-base: #0b0f15;
+  --media-check: #12161f;
+  --toast-bg: #1a2130;
+  --progress-track: #1a2130;
+  --chip-tag-bg: #1d2738;
+  --chip-tag-border: #2c3a50;
+  --badge-dot-bg: #23324a;
+  --friend-avatar-bg: #1b2331;
+  --warn-panel-bg: rgba(38, 28, 14, 0.97);
+
+  /* ---------- 边框 ---------- */
+  --line: #242a38;
+  --line-soft: #1c212d;
+  --line-strong: #33405a;
+  --line-dashed: #232a38;
+  --hint-border: #2b3549;
+
+  /* ---------- 文字 ---------- */
+  --text: #e6e9f0;
+  --text-dim: #9aa3b5;
+  --text-faint: #6b7488;
+  --text-accent: #cfe6ff;
+  --text-accent-2: #a9c8ee;
+  --text-link: #bcd4f5;
+  --chip-tag-muted: #7f8da3;
+  --hint-text: #9fb6d4;
+  --on-accent: #071018;
+  --on-primary: #ffffff;
+  --console-text: #b9c6d8;
+  --console-time: #435061;
+  --console-system: #7fd8b0;
+  --console-stderr: #ff9d9d;
+  --diff-add-text: #a6f0cf;
+  --diff-del-text: #ffb3b3;
+  --diff-meta: #6d84a8;
+
+  /* ---------- 品牌与状态 ---------- */
+  --accent: #5aa9ff;
+  --accent-2: #49d3a1;
+  --accent-gradient-end: #7b6bff;
+  --success-text: #8ff0c5;
+  --warn: #ffb454;
+  --warn-text: #ffd08f;
+  --warn-text-strong: #ffce90;
+  --warn-text-idle: #ffcf8a;
+  --danger: #ff6b6b;
+  --danger-text: #ff9d9d;
+  --danger-text-strong: #ffb0b0;
+  --info-text: #9dc4ff;
+  --stat-accent: #8fc7ff;
+  --stat-green: #7ee2b8;
+  --stat-warn: #ffcb7a;
+  --stat-red: #ff9a9a;
+
+  /* ---------- 按钮与进度 ---------- */
+  --primary-btn-start: #2f7fe0;
+  --primary-btn-end: #3c9bff;
+  --primary-btn-border: #4a9bff;
+  --primary-btn-hover-start: #3a8cf0;
+  --primary-btn-hover-end: #54a9ff;
+  --update-progress-start: #3f8cff;
+  --update-progress-end: #7ee2b8;
+  --bar-gradient-start: #3c8cf5;
+  --bar-gradient-end: #5fd3ff;
+
+  /* ---------- 滚动条与阴影 ---------- */
+  --scrollbar-thumb: #2a3142;
+  --scrollbar-thumb-hover: #37405a;
+  --shadow-card: 0 24px 60px rgba(0, 0, 0, 0.45);
+  --shadow-drawer: 12px 0 40px rgba(0, 0, 0, 0.45);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.55);
+  --shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.4);
+  --shadow-toast: 0 10px 30px rgba(0, 0, 0, 0.4);
+  --shadow-mobile-topbar: 0 6px 18px rgba(0, 0, 0, 0.28);
+
+  /* ---------- 圆角与字体 ---------- */
+  --radius: 10px;
+  --radius-sm: 8px;
+  --radius-xs: 6px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --font: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+}

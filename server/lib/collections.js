@@ -12,30 +12,31 @@ import {
   walk,
 } from "./fsx.js";
 import { countWords, jsonSafe, sanitizeRelative } from "./posts.js";
+import { t } from "./i18n.js";
 
 const COLLECTIONS = {
   dynamic: {
-    label: "说说（动态）",
+    labelKey: "server.collections.dynamicLabel",
     dirKey: "dynamic",
     ext: ".md",
     order: ["published", "pinned", "location"],
     required: ["published"],
     titleOf: (item) => {
       const text = String(item.content || "").replace(/\s+/g, " ").trim();
-      return text.slice(0, 40) || "（空说说）";
+      return text.slice(0, 40) || t("server.collections.emptyDynamic");
     },
   },
   changelog: {
-    label: "更新日志",
+    labelKey: "server.collections.changelogLabel",
     dirKey: "changelog",
     ext: ".md",
     order: ["version", "date", "type", "description", "time"],
     required: ["version", "date", "type", "description"],
     titleOf: (item) =>
-      `${item.data.version || "?"} · ${item.data.description || "未填写描述"}`,
+      `${item.data.version || "?"} · ${item.data.description || t("server.collections.descriptionEmpty")}`,
   },
   spec: {
-    label: "固定页面",
+    labelKey: "server.collections.specLabel",
     dirKey: "spec",
     ext: ".md",
     order: [],
@@ -45,12 +46,12 @@ const COLLECTIONS = {
 };
 
 export function collectionNames() {
-  return Object.entries(COLLECTIONS).map(([key, value]) => ({ key, label: value.label }));
+  return Object.entries(COLLECTIONS).map(([key, value]) => ({ key, label: t(value.labelKey) }));
 }
 
 function getCollection(name) {
   const config = COLLECTIONS[name];
-  if (!config) throw new HttpError(400, `未知内容集合：${name}`);
+  if (!config) throw new HttpError(400, t("server.collections.unknownCollection", { name }));
   return config;
 }
 
@@ -107,7 +108,7 @@ export async function readCollectionItem(name, relPathInput) {
   const root = getBlogRoot();
   const relPath = sanitizeRelative(relPathInput);
   const abs = resolveInside(root, relPath);
-  if (!(await exists(abs))) throw new HttpError(404, "内容不存在");
+  if (!(await exists(abs))) throw new HttpError(404, t("server.collections.contentNotFound"));
   const raw = await fsp.readFile(abs, "utf8");
   const parsed = parsePostText(raw);
   return {
@@ -139,11 +140,11 @@ function normalizeData(name, input, existing = {}) {
   }
   for (const field of config.required) {
     if (merged[field] === undefined || merged[field] === "") {
-      throw new HttpError(400, `字段 ${field} 为必填项`);
+      throw new HttpError(400, t("server.collections.fieldRequired", { field }));
     }
   }
   if (name === "changelog" && merged.type && !["feature", "improvement", "fix", "removal"].includes(merged.type)) {
-    throw new HttpError(400, "更新日志类型只能是 feature / improvement / fix / removal");
+    throw new HttpError(400, t("server.collections.invalidChangelogType"));
   }
   return merged;
 }
@@ -173,7 +174,7 @@ export async function createCollectionItem(name, payload) {
   // 允许固定页直接使用 .mdx / .markdown 扩展名
   const finalName = /\.(md|mdx|markdown)$/i.test(fileName) ? fileName : `${fileName}${config.ext}`;
   const abs = resolveInside(dir, finalName);
-  if (await exists(abs)) throw new HttpError(400, `文件已存在：${finalName}`);
+  if (await exists(abs)) throw new HttpError(400, t("server.collections.fileExists", { name: finalName }));
   const text = stringifyPost(data, payload.content || "", {
     timezoneOffset: getSettings().timezoneOffset,
   });
@@ -186,7 +187,7 @@ export async function updateCollectionItem(name, payload) {
   const root = getBlogRoot();
   const relPath = sanitizeRelative(payload.relPath);
   const abs = resolveInside(root, relPath);
-  if (!(await exists(abs))) throw new HttpError(404, "内容不存在");
+  if (!(await exists(abs))) throw new HttpError(404, t("server.collections.contentNotFound"));
   const parsed = parsePostText(await fsp.readFile(abs, "utf8"));
   const data = normalizeData(name, payload.data || {}, parsed.data);
   const text = stringifyPost(data, payload.content === undefined ? parsed.content : payload.content, {
@@ -195,14 +196,14 @@ export async function updateCollectionItem(name, payload) {
   });
   parsePostText(text);
   await fsp.writeFile(abs, text, "utf8");
-  return { relPath, label: config.label };
+  return { relPath, label: t(config.labelKey) };
 }
 
 export async function deleteCollectionItem(name, relPathInput) {
   const root = getBlogRoot();
   const relPath = sanitizeRelative(relPathInput);
   const abs = resolveInside(root, relPath);
-  if (!(await exists(abs))) throw new HttpError(404, "内容不存在");
+  if (!(await exists(abs))) throw new HttpError(404, t("server.collections.contentNotFound"));
   await fsp.rm(abs, { force: true });
   return { relPath };
 }

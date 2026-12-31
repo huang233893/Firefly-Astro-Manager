@@ -12,6 +12,8 @@
     <link rel="apple-touch-icon" href="/icon-180.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="stylesheet" href="/css/app.css" />
+    <!-- 服务端按当前主题设置注入首屏主题样式，避免闪烁 -->
+    <!-- THEME_LINKS -->
   </head>
   <body>
     <div class="app">
@@ -20,29 +22,42 @@
           <div class="brand-mark">F</div>
           <div class="brand-text">
             <strong>Firefly Astro Manager</strong>
-            <span>博客运维面板 · by Supermini233</span>
+            <span data-i18n="shell.brandSub">博客运维面板 · by Supermini233</span>
           </div>
         </div>
         <nav id="nav" class="nav"></nav>
         <div class="sidebar-foot">
           <div class="foot-row"><span>Astro</span><b id="footAstro">-</b></div>
-          <div class="foot-row"><span>文章</span><b id="footPosts">-</b></div>
-          <div class="foot-row"><span>环境</span><b id="footEnv">-</b></div>
+          <div class="foot-row"><span data-i18n="shell.footPosts">文章</span><b id="footPosts">-</b></div>
+          <div class="foot-row"><span data-i18n="shell.footEnv">环境</span><b id="footEnv">-</b></div>
+          <div class="foot-meta">
+            <span class="foot-version" id="footVersion" data-i18n-title="shell.footVersionTitle">v-</span>
+            <a
+              class="foot-github"
+              href="https://github.com/huang233893/Firefly-Astro-Manager"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-i18n-title="shell.githubTitle"
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.17c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.68 1.25 3.33.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.73 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.8 1.18 1.83 1.18 3.09 0 4.43-2.68 5.41-5.24 5.69.41.36.78 1.08.78 2.18v3.24c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+              <span>GitHub</span>
+            </a>
+          </div>
         </div>
       </aside>
       <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
       <div class="main">
         <header class="topbar">
           <div class="topbar-left">
-            <button class="menu-toggle" id="menuToggle" type="button" aria-label="打开菜单" title="菜单">☰</button>
-            <h1 id="pageTitle">仪表盘</h1>
+            <button class="menu-toggle" id="menuToggle" type="button" aria-label="打开菜单" title="菜单" data-i18n-aria-label="shell.menu" data-i18n-title="shell.menu">☰</button>
+            <h1 id="pageTitle" data-i18n="nav.dashboard">仪表盘</h1>
             <span id="pageSub" class="sub"></span>
           </div>
           <div class="topbar-right">
-            <select class="blog-switch" id="blogSwitch" title="切换最近使用的博客" hidden></select>
+            <select class="blog-switch" id="blogSwitch" title="切换最近使用的博客" data-i18n-title="shell.blogSwitch" hidden></select>
             <span class="chip" id="gitChip">git: -</span>
             <span class="chip path" id="rootChip">-</span>
-            <button class="btn ghost sm" id="btnReload" title="重新加载当前页面">刷新</button>
+            <button class="btn ghost sm" id="btnReload" title="重新加载当前页面" data-i18n="shell.refresh" data-i18n-title="shell.refreshTitle">刷新</button>
           </div>
         </header>
         <main id="view" class="view"></main>
@@ -50,6 +65,41 @@
     </div>
     <div id="toasts" class="toasts"></div>
     <div id="modalRoot"></div>
+    <script>
+      // 首屏防闪烁：模块加载前用缓存的当前语言包翻译静态外壳
+      (function () {
+        try {
+          function pick() {
+            var saved = null;
+            try { saved = JSON.parse(localStorage.getItem("aam.appearance") || "null"); } catch (e) {}
+            var setting = saved && saved.language ? saved.language : "auto";
+            if (setting && setting !== "auto") return setting;
+            var list = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""]);
+            for (var i = 0; i < list.length; i++) {
+              var tag = String(list[i] || "").toLowerCase();
+              if (tag.indexOf("zh") === 0) return /hant|tw|hk|mo/.test(tag) ? "zh-TW" : "zh-CN";
+              if (tag.indexOf("en") === 0) return "en-US";
+            }
+          }
+          var locale = pick() || "zh-CN";
+          document.documentElement.lang = locale;
+          var raw = localStorage.getItem("aam.locale." + locale);
+          if (!raw) return;
+          var data = JSON.parse(raw);
+          function tr(node, attr, key) {
+            var value = data[key];
+            if (typeof value !== "string") return;
+            if (attr) node.setAttribute(attr, value);
+            else node.textContent = value;
+          }
+          document.querySelectorAll("[data-i18n]").forEach(function (node) { tr(node, null, node.getAttribute("data-i18n")); });
+          document.querySelectorAll("[data-i18n-title]").forEach(function (node) { tr(node, "title", node.getAttribute("data-i18n-title")); });
+          document.querySelectorAll("[data-i18n-placeholder]").forEach(function (node) { tr(node, "placeholder", node.getAttribute("data-i18n-placeholder")); });
+          document.querySelectorAll("[data-i18n-aria-label]").forEach(function (node) { tr(node, "aria-label", node.getAttribute("data-i18n-aria-label")); });
+          if (data["shell.pageTitle"]) document.title = data["shell.pageTitle"];
+        } catch (e) {}
+      })();
+    </script>
     <script type="module" src="/js/app.js"></script>
   </body>
 </html>

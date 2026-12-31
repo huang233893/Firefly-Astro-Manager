@@ -1,5 +1,5 @@
 // 轻量 Service Worker：只缓存静态外壳，所有 /api 请求始终走网络
-const CACHE = "aam-shell-v1";
+const CACHE = "aam-shell-v2";
 const SHELL = [
   "/",
   "/css/app.css",

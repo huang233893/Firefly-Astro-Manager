@@ -33,6 +33,7 @@
 - [下载安装](#下载安装)
 - [快速开始](#快速开始)
 - [功能详解](#功能详解)
+- [多语言与自定义主题](#多语言与自定义主题)
 - [软件更新](#软件更新)
 - [Web 远程访问与移动端](#web-远程访问与移动端)
 - [打包与发布](#打包与发布)
@@ -55,6 +56,7 @@
 | ▶️ **本地运行** | 启动 `astro dev` / `build` / `preview`、实时日志、停止进程、探测预览端口 |
 | 💾 **备份恢复** | 一键备份内容与配置、恢复、删除，恢复前自动再备份 |
 | 📱 **Web 远程访问** | 访问密码、只读模式、局域网地址与二维码、无操作自动退出、退出所有设备 |
+| 🌐 **多语言与主题** | 简体中文 / 繁體中文 / English 界面（含服务端提示与托盘/对话框）；独立主题文件（官方 `dark`、`light`），可复制官方主题自行编写 CSS，支持导入主题文件夹与热重载 |
 | 🪟 **桌面增强** | 托盘常驻、关闭行为询问、开机自启、首次启动引导、顶部博客切换、自动更新 |
 
 ## 下载安装
@@ -140,6 +142,7 @@ node scripts/selftest.mjs
 | 本地运行 | 启动 `astro dev` / `build` / `preview`、实时日志、停止进程、探测预览端口 | `server/lib/procs.js` 用博客自带 `node_modules/astro/bin/astro.mjs` 启动（绕开缺失的 pnpm）；日志通过 SSE `/api/run/stream` 实时推送并落盘 `task.log`；Electron 下自动使用 `npm_node_execpath` 或 `ELECTRON_RUN_AS_NODE=1` 启动子进程；停止时 `taskkill /T /F` 结束进程树 |
 | 备份恢复 | 一键备份内容与配置、恢复、删除 | 把 `src/content/{posts,dynamic,changelog,spec}`、`src/config`、`astro.config.mjs`、`package.json`、`_frontmatter.json` 复制到数据目录 `backups/<时间戳>/` 并写 `manifest.json`；恢复前自动再备份一次当前状态 |
 | 设置 | 博客根目录、预览端口、时区偏移、编辑器字号、历史版本上限、自动备份开关、Git 默认值、最近使用的博客、重新扫描、**Web 远程访问** | 持久化到数据目录 `settings.json`；切换博客时校验 `astro.config.mjs` + `src/content`，并记录最近 5 个有效博客；远程访问密码使用 `scrypt` 加盐哈希存储，`GET /api/settings` 不返回密码字段 |
+| 外观（多语言与主题） | 界面语言（跟随系统 / 简体中文 / 繁體中文 / English）、主题库、固定主题 / 跟随系统、复制官方主题为自定义主题、导入主题文件夹、打开主题目录、自动热重载 | 前端 `i18n.js` + `theme.js`；服务端 `server/lib/i18n.js`（`AsyncLocalStorage` 按 `X-AAM-Lang` 请求语言本地化错误与配置中心字段标签）与 `server/lib/themes.js`（扫描官方 `themes/` 与数据目录 `themes/`，校验并安全提供 `/theme-assets/<id>/theme.css`）；服务端在返回 `index.html` 时注入首屏主题与 `theme-color`，避免刷新闪烁；Electron 托盘/菜单/对话框由 `electron/i18n.cjs` 提供多语言；设置保存在 `settings.json` 的 `appearance` 段 |
 | Web 远程访问 | 开关、监听端口、访问密码、只读模式、本机也需登录、**无操作自动退出**、局域网地址列表、二维码、退出所有设备 | 开启后服务监听 `0.0.0.0`（默认端口 4322）；本机回环地址免登录，远程请求需登录（HMAC 签名 `HttpOnly + SameSite=Strict` Cookie，默认 7 天）；登录失败按 IP 限流（5 次 / 5 分钟）；只读模式下拒绝远程写请求；空闲超时按 `web.idleMinutes`（默认 30 分钟）判定，服务端记录会话最近活动时间、`POST /api/auth/ping` 由页面在可见且有操作时续期，超时返回 `401 SESSION_IDLE`；二维码由后端 `qrcode` 生成 SVG |
 | 移动端适配 | ≤900px 抽屉式侧栏（汉堡按钮 + 遮罩）、单列网格、**仪表盘 8 个状态块两列紧凑排布**、表格横向滚动、弹窗全屏、输入框 16px 防缩放、安全区适配 | 纯 CSS 媒体查询 + `public/js/app.js` 抽屉开关逻辑，无需单独移动端页面 |
 | PWA | 可添加到手机主屏幕（独立窗口打开） | `manifest.webmanifest` + `sw.js`（仅缓存静态外壳，`/api` 永远走网络）+ 多尺寸图标 `icon-180/192/512.png`；注意 Service Worker 需要 HTTPS 或 localhost，局域网 HTTP 下仅能使用 manifest |
@@ -156,6 +159,70 @@ node scripts/selftest.mjs
 - 图片上传请求体上限 40MB（base64 膨胀），单张图片上限 15MB，避免 413
 - 未选择博客目录时，除健康检查、设置、发现接口外的 API 统一返回 `NO_BLOG`，前端自动进入引导页
 - 桌面版数据目录：`%APPDATA%\Firefly Astro Manager\data`（网页版为项目下 `data/`）
+
+## 多语言与自定义主题
+
+### 多语言
+
+- 内置 **简体中文 / 繁體中文 / English** 三种界面语言，入口在侧边栏「外观 → 界面语言」（`#/appearance`），默认「跟随系统」。
+- 覆盖范围：全部页面与弹窗、提示与确认框、服务端返回的错误 / 体检 / 配置中心模块与字段标签、Electron 托盘菜单 / 关闭询问 / 关于 / 更新提示。
+- 不翻译：博客文章等用户内容、frontmatter 数据、配置值、Astro 子进程日志、Git 提交模板、外部命令输出。
+- 语言包：`public/locales/zh-CN.json`、`zh-TW.json`、`en-US.json`（扁平 key，三份 key 完全对齐；缺失时回退简体中文）。新增语言时复制一份语言包、在 `public/js/i18n.js` 的 `SUPPORTED_LOCALES` / `LANGUAGE_OPTIONS`、`server/lib/i18n.js` 与 `server/settings.js` 的 `SUPPORTED_LANGUAGES` 中登记语言码即可。
+- 语言偏好保存在 `settings.json` 的 `appearance.language`（`auto` / `zh-CN` / `zh-TW` / `en-US`），切换后界面自动刷新；桌面版同步通知主进程刷新托盘与菜单。远程只读模式下也允许切换外观偏好。
+
+### 自定义主题
+
+主题是**独立文件**，与软件代码、功能逻辑分离；默认视觉规则全部位于主题文件中，前端 `public/css/app.css` 只保留布局结构与 `var(--token)` 引用。
+
+```
+themes/                      # 官方内置主题（随安装包分发）
+├─ dark/                     # 默认暗色主题，同时是编写模板（带注释）
+│  ├─ theme.json
+│  └─ theme.css
+└─ light/                    # 官方浅色主题
+   ├─ theme.json
+   └─ theme.css
+
+data/themes/                 # 用户自定义主题（桌面版：%APPDATA%\Firefly Astro Manager\data\themes）
+└─ my-theme/
+   ├─ theme.json             # id 必须与目录名一致
+   ├─ theme.css              # 入口文件，文件名固定
+   └─ assets/                # 可选：图片 / 字体等相对引用资源
+```
+
+**theme.json**
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `id` | 是 | 小写字母、数字或连字符，`^[a-z0-9][a-z0-9-]{1,39}$`，必须与目录名一致 |
+| `name` | 是 | 主题显示名；`nameI18n` 可选，按语言提供显示名 |
+| `author` | 否 | 作者，缺省 `Unknown` |
+| `version` | 否 | 版本号，缺省 `1.0.0` |
+| `colorScheme` | 是 | `dark` 或 `light`（用于 `color-scheme` 与「跟随系统」槽位） |
+| `description` | 否 | 简介；`descriptionI18n` 可选 |
+| `preview` | 推荐 | `{ "bg", "panel", "accent", "text" }`，外观页主题卡片缩略色与浏览器 `theme-color` |
+
+**theme.css 令牌**
+
+官方 `themes/dark/theme.css` 列出全部令牌并带中文注释，`themes/light/theme.css` 是对应的浅色实现。主要分组：
+
+- 页面与表面：`--bg`、`--sidebar-bg`、`--topbar-bg`、`--overlay-bg`、`--panel` / `--panel-2` / `--panel-3`、`--input-bg`、`--button-bg`、`--chip-bg`、`--row-hover`、`--table-head-bg`、`--code-bg`、`--console-bg`、`--editor-bg` 等
+- 边框与文字：`--line` / `--line-soft` / `--line-strong`、`--text` / `--text-dim` / `--text-faint`、`--text-accent`、`--text-on-*` 等
+- 品牌与状态：`--accent`、`--accent-2`、`--accent-gradient-end`、`--success-text`、`--warn`、`--danger`、`--info-text`、`--stat-*` 等
+- 形状与字体：`--radius` / `--radius-sm` / `--radius-xs` / `--radius-lg` / `--radius-xl`、`--font`、`--mono`
+- 阴影与滚动条：`--shadow-card` / `--shadow-modal` / `--shadow-popover` / `--shadow-toast`、`--scrollbar-thumb` 等
+
+`app.css` 中所有半透明派生色使用 `color-mix(in srgb, var(--token) N%, transparent)`，只需修改核心色即可整体联动。主题是在 `app.css` 之后加载的独立样式表，**除了改令牌，也可以在 `theme.css` 末尾追加任意 CSS 覆盖组件样式**（类名以 `public/css/app.css` 为准），实现完全不同的视觉效果；主题内相对路径资源（如 `url(assets/bg.png)`）会自动按 `/theme-assets/<id>/...` 解析。
+
+**使用与编写步骤**
+
+1. 打开侧边栏「外观」，在主题库中点击「使用」即时切换；切换方式可选「固定主题」或「跟随系统」（分别指定系统深色 / 浅色时使用的主题，默认 `dark` / `light`）。
+2. 编写自己的主题：点击官方主题卡片上的「复制为自定义主题」，输入 2–40 位小写 id（如 `my-theme`）与名称，即会复制完整目录到 `data/themes/<id>/`；也可手动复制 `themes/dark` 或 `themes/light` 到 `data/themes/<id>/`，或点击「导入主题文件夹」选择本地文件夹导入（桌面版）。
+3. 点击「打开主题目录」用编辑器修改 `theme.json` / `theme.css`；也可直接修改 `data/themes/` 下的文件。
+4. 保存后回到「外观」页点击「重新加载」，或等待页面自动热重载（约 3 秒轮询 / 窗口重新聚焦时检查文件 mtime）。
+5. 删除自定义主题：在对应卡片点击「删除」（正在使用时自动回退到 `dark`）。损坏或缺少 manifest 的主题会被忽略并回退，不影响面板启动。
+
+**相关接口**：`GET/PUT /api/appearance`、`GET /api/themes`、`POST /api/themes/duplicate`、`POST /api/themes/import`、`POST /api/themes/open`、`DELETE /api/themes/:id`、`GET /theme-assets/:id/*`（公开提供主题样式与资源，供登录页与主界面加载；所有写操作需要登录，只读远程仅可切换、不可增删主题）。
 
 ## 软件更新
 
@@ -295,13 +362,19 @@ npm run ver -- check        # 校验 package.json 与 package-lock.json 是否�
 Astro-Ai-Manager/
 ├─ electron/
 │  ├─ main.cjs              # Electron 主进程：单实例、选空闲端口、内嵌服务、窗口、菜单、托盘、退出清理
-│  ├─ preload.cjs           # 预加载脚本：暴露 window.desktop（选文件夹、重启、更新状态订阅等）
+│  ├─ i18n.cjs              # 主进程多语言：读取语言包，按外观设置 / 系统语言提供 t()
+│  ├─ preload.cjs           # 预加载脚本：暴露 window.desktop（选文件夹、重启、语言/主题同步、更新状态订阅等）
 │  └─ updater.cjs           # 更新系统：electron-updater 检查/下载/安装、便携版手动替换、代理/Token/通道
+├─ themes/                  # 官方内置主题（随包分发，独立于软件代码）
+│  ├─ dark/                 # 默认暗色主题（含 theme.json、带注释的 theme.css 模板）
+│  └─ light/                # 官方浅色主题
 ├─ server/
-│  ├─ index.js              # Express 入口，导出 startServer({ port, dataDir })
-│  ├─ settings.js           # 设置读写、数据目录注入、博客目录校验与自动发现
+│  ├─ index.js              # Express 入口，导出 startServer({ port, dataDir })；注入首屏主题与语言上下文
+│  ├─ settings.js           # 设置读写（含 appearance）、数据目录注入、博客目录校验与自动发现
 │  ├─ routes/api.js         # 全部 REST 接口与 SSE 日志流
 │  └─ lib/
+│     ├─ i18n.js            # 服务端多语言：语言包加载、AsyncLocalStorage 请求语言、t()
+│     ├─ themes.js          # 主题扫描与校验、复制/导入/删除/打开目录、安全提供主题资源
 │     ├─ fsx.js             # 路径安全、目录遍历、通用工具
 │     ├─ frontmatter.js     # frontmatter 解析 / 序列化 / 日期格式化
 │     ├─ posts.js           # 文章 CRUD、历史版本、回收站
@@ -315,14 +388,15 @@ Astro-Ai-Manager/
 ├─ public/                  # 前端（原生 HTML/CSS/ES Module，无构建步骤）
 │  ├─ index.html
 │  ├─ icon.png
-│  ├─ css/app.css
-│  └─ js/{api,ui,app,onboarding,update-ui}.js + js/pages/*.js（11 个页面模块，含友链管理）
+│  ├─ css/app.css           # 结构与布局（全部视觉值使用主题令牌）
+│  ├─ locales/              # 语言包 zh-CN.json / zh-TW.json / en-US.json
+│  └─ js/{api,i18n,theme,ui,app,onboarding,update-ui}.js + js/pages/*.js（12 个页面模块，含外观页）
 ├─ scripts/
 │  ├─ make-icons.mjs        # 纯 Node 生成 build/icon.ico、build/icon.png、public/icon.png
 │  ├─ publish.mjs           # 上传助手：校验目标仓库 → 提交推送源码 / 发布 Release（防止误上传到博客仓库）
 │  ├─ release.mjs           # 发布新版本：升级版本号 → 打包 → 生成 SHA256SUMS → 上传 GitHub Release
 │  ├─ version.mjs           # 版本号统一管理：package.json 唯一来源，同步 package-lock.json
-│  └─ selftest.mjs          # 接口回归自测脚本（48 项）
+│  └─ selftest.mjs          # 接口回归自测脚本（69 项，含多语言与主题用例）
 ├─ build/                   # 打包资源（icon.ico / icon.png）
 ├─ electron-builder.yml     # 打包配置（NSIS + portable + GitHub publish）
 ├─ package.json
@@ -349,6 +423,10 @@ Astro-Ai-Manager/
 | `GET /api/git/status` / `POST /api/git/commit` / `POST /api/git/push` | git 状态 / 提交 / 推送 |
 | `GET /api/validate` | 内容体检 |
 | `GET /api/backups` / `POST /api/backups` / `POST /api/backups/restore` | 备份列表 / 创建 / 恢复 |
+| `GET /api/appearance` / `PUT /api/appearance` | 读取 / 保存外观设置（语言、主题模式、主题、跟随系统槽位）；GET 公开、PUT 允许只读远程 |
+| `GET /api/themes` | 列出官方与自定义主题（含 `preview`、`cssUrl`、`mtime`） |
+| `POST /api/themes/duplicate` / `POST /api/themes/import` / `POST /api/themes/open` / `DELETE /api/themes/:id` | 复制官方主题、导入文件夹、打开主题目录、删除自定义主题 |
+| `GET /theme-assets/:id/*` | 公开提供主题样式与资源（仅允许主题目录内文件，防目录穿越） |
 
 ## 常见问题
 

@@ -1,5 +1,7 @@
 import { api } from "./api.js";
 import { el, clear, toast, loadingState } from "./ui.js";
+import { initI18n, t, applyStaticI18n } from "./i18n.js";
+import { initTheme } from "./theme.js";
 
 const ICONS = {
   dashboard: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -13,20 +15,22 @@ const ICONS = {
   run: '<circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/>',
   backups: '<path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  appearance: '<circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 2a10 10 0 0 0 0 20 2 2 0 0 0 2-2v-1a2 2 0 0 1 2-2h2a4 4 0 0 0 4-4 10 10 0 0 0-10-11z"/>',
 };
 
 const ROUTES = [
-  { key: "dashboard", label: "仪表盘", sub: "博客整体状态与快捷入口", module: "./pages/dashboard.js" },
-  { key: "posts", label: "文章管理", sub: "新建 / 编辑 / 删除 / 重命名博客文章", module: "./pages/posts.js" },
-  { key: "collections", label: "说说与日志", sub: "动态说说、更新日志、固定页面", module: "./pages/collections.js" },
-  { key: "friends", label: "友链管理", sub: "友情链接列表、启用开关与友链页设置", module: "./pages/friends.js" },
-  { key: "configs", label: "配置中心", sub: "结构化修改 src/config 下的 TypeScript 配置", module: "./pages/configs.js" },
-  { key: "media", label: "图片资源", sub: "public 与 src/assets 图片浏览、上传与引用", module: "./pages/media.js" },
-  { key: "validate", label: "内容体检", sub: "frontmatter 与项目结构检查", module: "./pages/validate.js" },
-  { key: "git", label: "Git 上传", sub: "暂存、提交、推送与远端管理", module: "./pages/git.js" },
-  { key: "run", label: "本地运行", sub: "开发服务器、构建与日志", module: "./pages/run.js" },
-  { key: "backups", label: "备份恢复", sub: "内容与配置快照", module: "./pages/backups.js" },
-  { key: "settings", label: "设置", sub: "博客路径、端口与偏好", module: "./pages/settings.js" },
+  { key: "dashboard", module: "./pages/dashboard.js" },
+  { key: "posts", module: "./pages/posts.js" },
+  { key: "collections", module: "./pages/collections.js" },
+  { key: "friends", module: "./pages/friends.js" },
+  { key: "configs", module: "./pages/configs.js" },
+  { key: "media", module: "./pages/media.js" },
+  { key: "validate", module: "./pages/validate.js" },
+  { key: "git", module: "./pages/git.js" },
+  { key: "run", module: "./pages/run.js" },
+  { key: "backups", module: "./pages/backups.js" },
+  { key: "settings", module: "./pages/settings.js" },
+  { key: "appearance", module: "./pages/appearance.js" },
 ];
 
 const STATE = {
@@ -77,7 +81,7 @@ function renderNav() {
           dataset: { key: route.key },
         },
         icon(route.key),
-        el("span", {}, route.label),
+        el("span", {}, t(`nav.${route.key}`)),
       ),
     );
   }
@@ -95,11 +99,11 @@ function paintShell(data) {
   const git = data.git;
   const gitChip = document.getElementById("gitChip");
   if (!git.initialized) {
-    gitChip.textContent = "git: 未初始化";
+    gitChip.textContent = t("shell.gitNotInit");
     gitChip.className = "chip warn";
   } else {
     const dirty = git.files.length;
-    gitChip.textContent = `git: ${git.branch || "?"}${dirty ? ` · ${dirty} 项改动` : " · 干净"}${
+    gitChip.textContent = `git: ${git.branch || "?"}${dirty ? t("shell.gitDirty", { count: dirty }) : t("shell.gitClean")}${
       git.ahead ? ` · ↑${git.ahead}` : ""
     }${git.behind ? ` · ↓${git.behind}` : ""}`;
     gitChip.className = `chip ${dirty ? "warn" : "ok"}`;
@@ -121,8 +125,8 @@ function paintShell(data) {
   document.getElementById("footAstro").textContent = String(data.env.astroVersion).replace("^", "");
   document.getElementById("footPosts").textContent = String(data.stats.total);
   const env = document.getElementById("footEnv");
-  env.textContent = data.env.dependenciesInstalled ? "依赖已安装" : "缺依赖";
-  env.style.color = data.env.dependenciesInstalled ? "#7ee2b8" : "#ffb454";
+  env.textContent = data.env.dependenciesInstalled ? t("shell.depsOk") : t("shell.depsMissing");
+  env.style.color = data.env.dependenciesInstalled ? "var(--stat-green)" : "var(--warn)";
 }
 
 async function mountPage() {
@@ -132,8 +136,8 @@ async function mountPage() {
   document.querySelectorAll(".nav-item").forEach((item) => {
     item.classList.toggle("active", item.dataset.key === route.key);
   });
-  document.getElementById("pageTitle").textContent = route.label;
-  document.getElementById("pageSub").textContent = route.sub;
+  document.getElementById("pageTitle").textContent = t(`nav.${route.key}`);
+  document.getElementById("pageSub").textContent = t(`nav.${route.key}.sub`);
 
   for (const cleanup of cleanups.splice(0)) {
     try {
@@ -145,7 +149,7 @@ async function mountPage() {
 
   const view = document.getElementById("view");
   clear(view);
-  view.appendChild(loadingState("正在加载…"));
+  view.appendChild(loadingState(t("shell.loadingPage")));
 
   try {
     const dashboard = await getDashboard();
@@ -183,11 +187,22 @@ async function mountPage() {
       el(
         "div",
         { class: "err-box" },
-        el("strong", {}, "页面加载失败："),
+        el("strong", {}, t("shell.pageErrorTitle")),
         el("div", { style: { marginTop: "6px" } }, error.message),
-        el("div", { class: "tiny", style: { marginTop: "8px" } }, "请确认博客路径设置正确，后端服务运行正常。"),
+        el("div", { class: "tiny", style: { marginTop: "8px" } }, t("shell.pageErrorHint")),
       ),
     );
+  }
+}
+
+async function loadAppVersion() {
+  const node = document.getElementById("footVersion");
+  if (!node) return;
+  try {
+    const info = await api("/app/version");
+    if (info?.version) node.textContent = `v${info.version}`;
+  } catch {
+    /* 版本读取失败时保持占位，不影响主流程 */
   }
 }
 
@@ -217,7 +232,7 @@ function bindAuthEvents() {
     const { showLogin } = await import("./login.js");
     const idle = event.detail?.code === "SESSION_IDLE";
     showLogin({
-      message: idle ? "长时间未操作，已自动退出登录，请重新登录" : "登录状态已失效，请重新登录",
+      message: idle ? t("shell.idleLogout") : t("shell.sessionExpired"),
     });
   });
 }
@@ -226,14 +241,14 @@ function bindTop() {
   document.getElementById("btnReload").addEventListener("click", () => {
     STATE.dashboardAt = 0;
     mountPage();
-    toast("已刷新", "success", 1200);
+    toast(t("shell.refreshed"), "success", 1200);
   });
   window.addEventListener("hashchange", mountPage);
   document.getElementById("blogSwitch")?.addEventListener("change", async (event) => {
     const dir = event.target.value;
     try {
       await api("/settings", { method: "PUT", body: { blogRoot: dir } });
-      toast(`已切换到 ${dir}`, "success", 1500);
+      toast(t("shell.switchedBlog", { dir }), "success", 1500);
       location.reload();
     } catch (error) {
       toast(error.message, "error", 5000);
@@ -243,6 +258,15 @@ function bindTop() {
 }
 
 async function boot() {
+  const themeState = await initTheme();
+  await initI18n(themeState?.appearance?.language || "auto");
+  try {
+    window.desktop?.setLocale?.(themeState?.appearance?.language || "auto");
+  } catch {
+    /* 非桌面环境忽略 */
+  }
+  applyStaticI18n();
+  document.title = t("shell.pageTitle");
   renderNav();
   bindTop();
   bindMobileNav();
@@ -272,6 +296,7 @@ async function boot() {
     }
     /* 其他错误继续走常规流程，由页面报错兜底 */
   }
+  await loadAppVersion();
   try {
     const settings = await api("/settings");
     if (!settings.blogRoot) {

@@ -25,6 +25,7 @@ import {
   timestamp,
   walk,
 } from "./fsx.js";
+import { t } from "./i18n.js";
 
 const MARKDOWN_EXT = /\.(md|mdx|markdown)$/i;
 const ILLEGAL_NAME = /[\\/:*?"<>|]/g;
@@ -98,13 +99,13 @@ export function slugifyName(name) {
 
 function sanitizeRelative(relPath, { allowEmpty = false } = {}) {
   if (!relPath || typeof relPath !== "string") {
-    throw new HttpError(400, "缺少文件路径");
+    throw new HttpError(400, t("server.posts.missingFilePath"));
   }
   const normalized = relPath.replace(/\\/g, "/").replace(/^\/+/, "");
   if (normalized.split("/").some((part) => part === ".." || part === ".")) {
-    throw new HttpError(400, "非法路径");
+    throw new HttpError(400, t("server.posts.illegalPath"));
   }
-  if (!allowEmpty && normalized.trim() === "") throw new HttpError(400, "路径不能为空");
+  if (!allowEmpty && normalized.trim() === "") throw new HttpError(400, t("server.posts.emptyPath"));
   return normalized;
 }
 
@@ -117,7 +118,7 @@ async function ensurePostsDir() {
   if (!(await exists(dir))) {
     throw new HttpError(
       400,
-      "在当前博客根目录下找不到 src/content/posts，请先在「设置」中确认博客路径",
+      t("server.posts.postsDirNotFound"),
     );
   }
   return dir;
@@ -207,7 +208,7 @@ export async function getPostStats() {
     if (post.encrypted) encrypted += 1;
     if (!post.image) missingCover += 1;
     if (post.broken) broken += 1;
-    const category = post.category || "未分类";
+    const category = post.category || t("server.posts.uncategorized");
     categories.set(category, (categories.get(category) || 0) + 1);
     for (const tag of post.tags) tags.set(tag, (tags.get(tag) || 0) + 1);
     if (post.published && (!latest || post.published > latest.published)) latest = post;
@@ -234,14 +235,14 @@ export async function readPost(relPathInput) {
   const root = getBlogRoot();
   const relPath = sanitizeRelative(relPathInput);
   const abs = resolveInside(root, relPath);
-  if (!(await exists(abs))) throw new HttpError(404, `文章不存在：${relPath}`);
+  if (!(await exists(abs))) throw new HttpError(404, t("server.posts.postNotFound", { path: relPath }));
   const raw = await fsp.readFile(abs, "utf8");
   const stat = await fsp.stat(abs);
   let parsed;
   try {
     parsed = parsePostText(raw);
   } catch (error) {
-    throw new HttpError(422, `frontmatter 解析失败：${error.message}`);
+    throw new HttpError(422, t("server.posts.frontmatterParseFailed", { detail: error.message }));
   }
   const shortPath = relPath.replace(/^src\/content\/posts\//, "");
   const dir = path.posix.dirname(shortPath);
@@ -292,7 +293,7 @@ export async function listHistory(relPath) {
 export async function readHistory(relPath, id) {
   const hash = crypto.createHash("sha1").update(relPath).digest("hex").slice(0, 16);
   const file = path.join(HISTORY_DIR, hash, `${sanitizeRelative(id)}.md`);
-  if (!(await exists(file))) throw new HttpError(404, "历史版本不存在");
+  if (!(await exists(file))) throw new HttpError(404, t("server.posts.historyNotFound"));
   return fsp.readFile(file, "utf8");
 }
 
@@ -301,7 +302,7 @@ export async function restoreHistory({ relPath: relPathInput, id }) {
   const root = getBlogRoot();
   const relPath = sanitizeRelative(relPathInput);
   const abs = resolveInside(root, relPath);
-  if (!(await exists(abs))) throw new HttpError(404, `文章不存在：${relPath}`);
+  if (!(await exists(abs))) throw new HttpError(404, t("server.posts.postNotFound", { path: relPath }));
   const rawHistory = await readHistory(relPath, String(id || ""));
   parsePostText(rawHistory);
   const rawOld = await fsp.readFile(abs, "utf8");
@@ -343,7 +344,7 @@ export async function updatePost({ relPath: relPathInput, data, content }) {
   const settings = getSettings();
   const relPath = sanitizeRelative(relPathInput);
   const abs = resolveInside(root, relPath);
-  if (!(await exists(abs))) throw new HttpError(404, `文章不存在：${relPath}`);
+  if (!(await exists(abs))) throw new HttpError(404, t("server.posts.postNotFound", { path: relPath }));
   const rawOld = await fsp.readFile(abs, "utf8");
   const parsed = parsePostText(rawOld);
   const nextData = buildData(data, parsed.data, settings.timezoneOffset);
@@ -360,7 +361,7 @@ export async function updatePost({ relPath: relPathInput, data, content }) {
   if (!same) {
     throw new HttpError(
       500,
-      "YAML 序列化自检未通过，已取消写入，请检查字段中是否包含特殊字符",
+      t("server.posts.yamlSelfCheckFailed"),
       { expected: normalizeForCompare(nextData), actual: normalizeForCompare(verify) },
     );
   }
@@ -375,7 +376,7 @@ export async function createPost(payload) {
   const settings = getSettings();
   const postsRoot = await ensurePostsDir();
   const title = String(payload.title || "").trim();
-  if (!title) throw new HttpError(400, "请填写文章标题");
+  if (!title) throw new HttpError(400, t("server.posts.titleRequired"));
 
   const rawDir = sanitizeRelative(payload.dir || "", { allowEmpty: true });
   const baseName = `${String(payload.fileName || title)
@@ -386,7 +387,7 @@ export async function createPost(payload) {
   const shortPath = `${dirRel}${baseName}`;
   const abs = resolveInside(postsRoot, shortPath);
   if (await exists(abs)) {
-    throw new HttpError(400, `文件已存在：${baseName}，请更换文件名`);
+    throw new HttpError(400, t("server.posts.fileExists", { name: baseName }));
   }
 
   const published =
@@ -427,7 +428,7 @@ export async function deletePost({ relPath: relPathInput, mode = "trash" }) {
   const root = getBlogRoot();
   const relPath = sanitizeRelative(relPathInput);
   const abs = resolveInside(root, relPath);
-  if (!(await exists(abs))) throw new HttpError(404, `文章不存在：${relPath}`);
+  if (!(await exists(abs))) throw new HttpError(404, t("server.posts.postNotFound", { path: relPath }));
   const shortPath = relPath.replace(/^src\/content\/posts\//, "");
   if (mode === "permanent") {
     await fsp.rm(abs, { force: true });
@@ -461,12 +462,12 @@ export async function renamePost({ relPath: relPathInput, newPath, keepSlug = fa
   const postsRoot = await ensurePostsDir();
   const relPath = sanitizeRelative(relPathInput);
   const abs = resolveInside(root, relPath);
-  if (!(await exists(abs))) throw new HttpError(404, `文章不存在：${relPath}`);
+  if (!(await exists(abs))) throw new HttpError(404, t("server.posts.postNotFound", { path: relPath }));
   let nextRel = sanitizeRelative(newPath).replace(/\/+$/, "");
   if (!MARKDOWN_EXT.test(nextRel)) nextRel += path.extname(relPath) || ".md";
   const nextAbs = resolveInside(postsRoot, nextRel.replace(/^src\/content\/posts\//, ""));
   if (nextAbs === abs) return { relPath, newRelPath: relPath };
-  if (await exists(nextAbs)) throw new HttpError(400, "目标路径已存在同名文件");
+  if (await exists(nextAbs)) throw new HttpError(400, t("server.posts.targetExists"));
 
   const raw = await fsp.readFile(abs, "utf8");
   const parsed = parsePostText(raw);
@@ -492,14 +493,14 @@ export async function duplicatePost({ relPath: relPathInput, newPath }) {
   const postsRoot = await ensurePostsDir();
   const relPath = sanitizeRelative(relPathInput);
   const abs = resolveInside(root, relPath);
-  if (!(await exists(abs))) throw new HttpError(404, `文章不存在：${relPath}`);
+  if (!(await exists(abs))) throw new HttpError(404, t("server.posts.postNotFound", { path: relPath }));
   const ext = path.extname(relPath) || ".md";
   const short = relPath.replace(/^src\/content\/posts\//, "");
   const suggested = newPath
     ? sanitizeRelative(newPath)
     : short.replace(new RegExp(`${ext}$`), `-copy${ext}`);
   const nextAbs = resolveInside(postsRoot, suggested.replace(/^src\/content\/posts\//, ""));
-  if (await exists(nextAbs)) throw new HttpError(400, "目标路径已存在同名文件");
+  if (await exists(nextAbs)) throw new HttpError(400, t("server.posts.targetExists"));
   const parsed = parsePostText(await fsp.readFile(abs, "utf8"));
   const data = { ...jsonSafe(parsed.data) };
   data.title = `${data.title || "未命名"}（副本）`;
@@ -558,11 +559,11 @@ async function writeTrashManifest(list) {
 /** 校验回收站内的绝对路径，阻止目录穿越 */
 function resolveTrashPath(target) {
   const raw = String(target || "").trim();
-  if (!raw) throw new HttpError(400, "缺少回收站条目路径");
+  if (!raw) throw new HttpError(400, t("server.posts.trashEntryPathRequired"));
   const abs = path.resolve(raw);
   const root = path.resolve(TRASH_DIR);
   if (abs === root || !abs.startsWith(root + path.sep)) {
-    throw new HttpError(400, "非法的回收站路径");
+    throw new HttpError(400, t("server.posts.illegalTrashPath"));
   }
   return abs;
 }
@@ -579,7 +580,7 @@ export async function deleteTrashItem({ target }) {
   const next = manifest.filter((item) => path.resolve(String(item.target || "")) !== abs);
   const hadFile = await exists(abs);
   if (!hadFile && next.length === manifest.length) {
-    throw new HttpError(404, "回收站条目不存在");
+    throw new HttpError(404, t("server.posts.trashEntryNotFound"));
   }
   await fsp.rm(abs, { force: true });
   await cleanupTrashDirs();
@@ -602,11 +603,11 @@ export async function clearTrash() {
 export async function restoreTrash({ target, relPath: relPathInput }) {
   const root = getBlogRoot();
   const absTarget = resolveTrashPath(target);
-  if (!(await exists(absTarget))) throw new HttpError(404, "回收站中的文件已不存在");
+  if (!(await exists(absTarget))) throw new HttpError(404, t("server.posts.trashFileMissing"));
   const relPath = sanitizeRelative(relPathInput);
   const absInside = resolveInside(root, relPath);
   await ensureDir(path.dirname(absInside));
-  if (await exists(absInside)) throw new HttpError(400, "博客中已存在同名文件");
+  if (await exists(absInside)) throw new HttpError(400, t("server.posts.blogFileExists"));
   await fsp.copyFile(absTarget, absInside);
   await fsp.rm(absTarget, { force: true });
   const manifest = await readTrashManifest();

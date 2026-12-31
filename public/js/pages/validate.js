@@ -1,9 +1,10 @@
 import { api } from "../api.js";
 import { el, clear, badge, statTile, toast, loadingState, emptyState, tabs } from "../ui.js";
+import { t } from "../i18n.js";
 
 const state = { filter: "all", data: null };
 
-const LEVEL_LABEL = { error: "错误", warn: "警告", info: "提示" };
+const LEVEL_LABEL = { error: "validate.levelError", warn: "validate.levelWarn", info: "validate.levelInfo" };
 const LEVEL_KIND = { error: "red", warn: "warn", info: "blue" };
 
 function renderReport(view, ctx) {
@@ -14,7 +15,11 @@ function renderReport(view, ctx) {
   const issues = data.issues.filter((item) => state.filter === "all" || item.level === state.filter);
   if (!issues.length) {
     body.appendChild(
-      emptyState(state.filter === "all" ? "没有发现问题，博客内容很健康" : `没有${LEVEL_LABEL[state.filter]}级别的条目`),
+      emptyState(
+        state.filter === "all"
+          ? t("validate.noIssues")
+          : t("validate.noLevelIssues", { level: t(LEVEL_LABEL[state.filter]) }),
+      ),
     );
     return;
   }
@@ -28,11 +33,11 @@ function renderReport(view, ctx) {
       el(
         "tr",
         {},
-        el("th", {}, "级别"),
-        el("th", {}, "规则"),
-        el("th", {}, "文件"),
-        el("th", {}, "说明"),
-        el("th", { class: "right" }, "操作"),
+        el("th", {}, t("validate.colLevel")),
+        el("th", {}, t("validate.colRule")),
+        el("th", {}, t("validate.colFile")),
+        el("th", {}, t("validate.colMessage")),
+        el("th", { class: "right" }, t("validate.colActions")),
       ),
     ),
     el(
@@ -43,7 +48,7 @@ function renderReport(view, ctx) {
         return el(
           "tr",
           {},
-          el("td", {}, badge(LEVEL_LABEL[issue.level], LEVEL_KIND[issue.level])),
+          el("td", {}, badge(t(LEVEL_LABEL[issue.level]), LEVEL_KIND[issue.level])),
           el("td", { class: "tiny mono muted" }, issue.rule),
           el("td", { class: "tiny mono truncate", style: { maxWidth: "280px" }, title: issue.file }, issue.file || "—"),
           el("td", { class: "small" }, issue.message),
@@ -57,7 +62,7 @@ function renderReport(view, ctx) {
                     class: "btn xs",
                     onclick: () => ctx.navigate("posts", { edit: issue.file }),
                   },
-                  "去编辑",
+                  t("validate.editButton"),
                 )
               : null,
           ),
@@ -70,7 +75,7 @@ function renderReport(view, ctx) {
 
 async function run(view, ctx, button) {
   const body = document.getElementById("reportBody");
-  body.replaceChildren(loadingState("正在检查全部文章…"));
+  body.replaceChildren(loadingState(t("validate.checkingAll")));
   if (button) button.disabled = true;
   try {
     state.data = await api("/validate");
@@ -80,17 +85,22 @@ async function run(view, ctx, button) {
       el(
         "div",
         { class: "grid cols-4" },
-        statTile("错误", summary.errors, "必须修复，否则构建可能失败", summary.errors ? "red" : "green"),
-        statTile("警告", summary.warnings, "建议修复的元数据问题", summary.warnings ? "warn" : ""),
-        statTile("提示", summary.infos, "可选优化项", ""),
-        statTile("检查文章", summary.posts, `检查时间 ${new Date(state.data.checkedAt).toLocaleTimeString()}`, "accent"),
+        statTile(t("validate.levelError"), summary.errors, t("validate.errorsHint"), summary.errors ? "red" : "green"),
+        statTile(t("validate.levelWarn"), summary.warnings, t("validate.warningsHint"), summary.warnings ? "warn" : ""),
+        statTile(t("validate.levelInfo"), summary.infos, t("validate.infosHint"), ""),
+        statTile(
+          t("validate.checkedPosts"),
+          summary.posts,
+          t("validate.checkedAt", { time: new Date(state.data.checkedAt).toLocaleTimeString() }),
+          "accent",
+        ),
       ),
     );
     renderReport(view, ctx);
     toast(
       summary.errors
-        ? `发现 ${summary.errors} 个错误`
-        : `检查完成：${summary.warnings} 个警告 / ${summary.infos} 个提示`,
+        ? t("validate.foundErrors", { count: summary.errors })
+        : t("validate.checkComplete", { warnings: summary.warnings, infos: summary.infos }),
       summary.errors ? "error" : "success",
     );
   } catch (error) {
@@ -108,7 +118,7 @@ export async function mount(view, ctx) {
       el(
         "div",
         { class: "small muted" },
-        "检查 frontmatter 必填项、日期格式、封面引用、重复标题 / slug、正文为空，以及项目结构与 git 状态。",
+        t("validate.description"),
       ),
       el("div", { class: "spacer" }),
       el(
@@ -117,30 +127,37 @@ export async function mount(view, ctx) {
           class: "btn primary",
           onclick: (event) => run(view, ctx, event.currentTarget),
         },
-        "重新检查",
+        t("validate.recheck"),
       ),
     ),
   );
   view.appendChild(el("div", { id: "summaryBox", style: { marginBottom: "14px" } }));
 
+  const getFilterLabels = () => ({
+    all: t("validate.all"),
+    error: t("validate.levelError"),
+    warn: t("validate.levelWarn"),
+    info: t("validate.levelInfo"),
+  });
+  const labels = getFilterLabels();
   const filterBar = tabs(
     [
-      { key: "all", label: "全部" },
-      { key: "error", label: "错误" },
-      { key: "warn", label: "警告" },
-      { key: "info", label: "提示" },
+      { key: "all", label: labels.all },
+      { key: "error", label: labels.error },
+      { key: "warn", label: labels.warn },
+      { key: "info", label: labels.info },
     ],
     state.filter,
     (key) => {
       state.filter = key;
       const bar = document.querySelector(".tabs");
-      const labels = { all: "全部", error: "错误", warn: "警告", info: "提示" };
-      [...bar.children].forEach((child) => child.classList.toggle("active", child.textContent === labels[key]));
+      const current = getFilterLabels();
+      [...bar.children].forEach((child) => child.classList.toggle("active", child.textContent === current[key]));
       renderReport(view, ctx);
     },
   );
   view.appendChild(filterBar);
-  view.appendChild(el("div", { id: "reportBody" }, loadingState("正在检查…")));
+  view.appendChild(el("div", { id: "reportBody" }, loadingState(t("validate.checking"))));
 
   await run(view, ctx);
 }

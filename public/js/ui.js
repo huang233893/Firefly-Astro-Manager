@@ -1,3 +1,5 @@
+import { t } from "./i18n.js";
+
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs || {})) {
@@ -106,7 +108,7 @@ export function modal({ title, content, actions = [], wide = false, onClose }) {
                   const result = await action.onClick?.(close, button);
                   if (result !== false && action.autoClose !== false) close();
                 } catch (error) {
-                  toast(error.message || "操作失败", "error");
+                  toast(error.message || t("common.operationFailed"), "error");
                 } finally {
                   button.disabled = false;
                 }
@@ -124,7 +126,7 @@ export function modal({ title, content, actions = [], wide = false, onClose }) {
       "div",
       { class: "modal-head" },
       el("h3", {}, title || ""),
-      el("button", { class: "modal-close", onclick: close, title: "关闭" }, "×"),
+      el("button", { class: "modal-close", onclick: close, title: t("common.close") }, "×"),
     ),
     body,
     foot,
@@ -137,7 +139,7 @@ export function modal({ title, content, actions = [], wide = false, onClose }) {
   return { close, body, dialog };
 }
 
-export function confirmDialog({ title = "请确认", message, confirmText = "确定", danger = false }) {
+export function confirmDialog({ title = t("common.confirmTitle"), message, confirmText = t("common.confirm"), danger = false }) {
   return new Promise((resolve) => {
     let answered = false;
     const finish = (value) => {
@@ -149,7 +151,7 @@ export function confirmDialog({ title = "请确认", message, confirmText = "确
       title,
       content: el("div", { class: "small", style: { lineHeight: "1.7" } }, message),
       actions: [
-        { label: "取消", class: "ghost", onClick: () => finish(false) },
+        { label: t("common.cancel"), class: "ghost", onClick: () => finish(false) },
         {
           label: confirmText,
           class: danger ? "danger" : "primary",
@@ -165,9 +167,9 @@ export function confirmDialog({ title = "请确认", message, confirmText = "确
 export async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
-    toast("已复制到剪贴板", "success");
+    toast(t("common.copied"), "success");
   } catch {
-    toast("复制失败，请手动复制", "error");
+    toast(t("common.copyFailed"), "error");
   }
 }
 
@@ -189,7 +191,7 @@ export function emptyState(text) {
   return el("div", { class: "empty" }, text);
 }
 
-export function loadingState(text = "加载中…") {
+export function loadingState(text = t("common.loading")) {
   return el("div", { class: "loading" }, el("span", { class: "spinner" }), ` ${text}`);
 }
 
@@ -220,7 +222,7 @@ export function field(label, control, { hint, required } = {}) {
   );
 }
 
-export function chipsInput(values, onChange, placeholder = "输入后回车添加") {
+export function chipsInput(values, onChange, placeholder = t("common.chipsPlaceholder")) {
   const list = [...(values || [])];
   const wrap = el("div", { class: "chips-input" });
   const input = el("input", { type: "text", placeholder });

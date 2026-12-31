@@ -2,6 +2,7 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { blogPaths, getBlogRoot } from "../settings.js";
 import { HttpError, ensureDir, exists, relativePosix, resolveInside, walk } from "./fsx.js";
+import { t } from "./i18n.js";
 
 const IMAGE_EXT = /\.(png|jpe?g|webp|avif|gif|svg|ico|bmp)$/i;
 const MARKDOWN_EXT = /\.(md|mdx|markdown)$/i;
@@ -56,13 +57,13 @@ function sanitizeName(name) {
 }
 
 export async function uploadMedia({ fileName, dataUrl, dir }) {
-  if (!dataUrl) throw new HttpError(400, "缺少文件内容");
+  if (!dataUrl) throw new HttpError(400, t("server.media.missingContent"));
   const match = /^data:([^;]+);base64,(.*)$/s.exec(String(dataUrl));
-  if (!match) throw new HttpError(400, "只支持 base64 编码的 data URL");
+  if (!match) throw new HttpError(400, t("server.media.invalidDataUrl"));
   const buffer = Buffer.from(match[2], "base64");
-  if (buffer.length > MAX_UPLOAD) throw new HttpError(400, "文件超过 15MB");
+  if (buffer.length > MAX_UPLOAD) throw new HttpError(400, t("server.media.fileTooLarge"));
   const name = sanitizeName(fileName);
-  if (!IMAGE_EXT.test(name)) throw new HttpError(400, "只允许上传图片文件");
+  if (!IMAGE_EXT.test(name)) throw new HttpError(400, t("server.media.imagesOnly"));
   const now = new Date();
   const relativeDir = String(dir || `uploads/${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}`)
     .replace(/\\/g, "/")
@@ -92,15 +93,15 @@ export async function deleteMedia({ relPath, force = false }) {
   const publicDir = blogPaths().public;
   const assetsDir = blogPaths().assets;
   const abs = resolveInside(root, relPath);
-  if (!(await exists(abs))) throw new HttpError(404, "文件不存在");
+  if (!(await exists(abs))) throw new HttpError(404, t("server.media.fileNotFound"));
   const allowed =
     abs.startsWith(publicDir + path.sep) || abs.startsWith(assetsDir + path.sep);
-  if (!allowed) throw new HttpError(400, "只能删除 public 或 src/assets 下的图片");
+  if (!allowed) throw new HttpError(400, t("server.media.deleteNotAllowed"));
   const postsText = await allPostText();
   const base = path.basename(abs);
   const usages = postsText.split(base).length - 1;
   if (usages > 0 && !force) {
-    throw new HttpError(409, `该图片仍被 ${usages} 处内容引用，确认删除请勾选强制删除`);
+    throw new HttpError(409, t("server.media.imageInUse", { count: usages }));
   }
   await fsp.rm(abs, { force: true });
   return { relPath, usages };

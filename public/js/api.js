@@ -1,3 +1,5 @@
+import { getLocale, t } from "./i18n.js";
+
 export async function api(path, { method = "GET", body, query } = {}) {
   let url = `/api${path}`;
   if (query && Object.keys(query).length) {
@@ -8,9 +10,11 @@ export async function api(path, { method = "GET", body, query } = {}) {
     const qs = params.toString();
     if (qs) url += `?${qs}`;
   }
+  const headers = { "X-AAM-Lang": getLocale() };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
   const res = await fetch(url, {
     method,
-    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const text = await res.text();
@@ -21,7 +25,7 @@ export async function api(path, { method = "GET", body, query } = {}) {
     data = text;
   }
   if (!res.ok) {
-    const message = (data && data.error) || `请求失败（HTTP ${res.status}）`;
+    const message = (data && data.error) || t("errors.httpFailed", { status: res.status });
     const error = new Error(message);
     error.status = res.status;
     error.payload = data;

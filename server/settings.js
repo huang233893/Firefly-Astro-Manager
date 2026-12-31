@@ -3,6 +3,7 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { t } from "./lib/i18n.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -13,6 +14,11 @@ export let SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
 export let HISTORY_DIR = path.join(DATA_DIR, "history");
 export let TRASH_DIR = path.join(DATA_DIR, "trash");
 export let BACKUP_DIR = path.join(DATA_DIR, "backups");
+export let THEMES_DIR = path.join(DATA_DIR, "themes");
+
+export const SUPPORTED_LANGUAGES = ["auto", "zh-CN", "zh-TW", "en-US"];
+export const THEME_MODES = ["manual", "system"];
+export const THEME_ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
 
 const ASTRO_CONFIG_NAMES = [
   "astro.config.mjs",
@@ -31,6 +37,14 @@ const DEFAULT_SETTINGS = {
   autoBackupOnEdit: true,
   historyLimit: 30,
   recentBlogs: [],
+  // 面板外观：语言与主题（独立于被管理的博客）
+  appearance: {
+    language: "auto",
+    mode: "manual",
+    theme: "dark",
+    systemDarkTheme: "dark",
+    systemLightTheme: "light",
+  },
   git: {
     remote: "origin",
     branch: "main",
@@ -78,11 +92,12 @@ export function setDataDir(dir) {
   HISTORY_DIR = path.join(DATA_DIR, "history");
   TRASH_DIR = path.join(DATA_DIR, "trash");
   BACKUP_DIR = path.join(DATA_DIR, "backups");
+  THEMES_DIR = path.join(DATA_DIR, "themes");
   ensureDataDirs();
 }
 
 export function ensureDataDirs() {
-  for (const dir of [DATA_DIR, HISTORY_DIR, TRASH_DIR, BACKUP_DIR]) {
+  for (const dir of [DATA_DIR, HISTORY_DIR, TRASH_DIR, BACKUP_DIR, THEMES_DIR]) {
     fs.mkdirSync(dir, { recursive: true });
   }
 }
@@ -100,6 +115,9 @@ export function getSettings() {
     if (merged.blogRoot && !isBlogRoot(merged.blogRoot)) merged.blogRoot = "";
     if (!Array.isArray(merged.recentBlogs)) merged.recentBlogs = [];
     if (!merged.web || typeof merged.web !== "object") merged.web = { ...DEFAULT_SETTINGS.web };
+    if (!merged.appearance || typeof merged.appearance !== "object") {
+      merged.appearance = { ...DEFAULT_SETTINGS.appearance };
+    }
     return merged;
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -134,9 +152,7 @@ export async function saveSettings(patch) {
     } else {
       const resolved = path.resolve(raw);
       if (!isBlogRoot(resolved)) {
-        const err = new Error(
-          "该目录不是有效的 Astro 博客根目录（缺少 astro.config.mjs 或 src/content）",
-        );
+        const err = new Error(t("server.settings.invalidBlogRoot"));
         err.status = 400;
         throw err;
       }
@@ -145,17 +161,29 @@ export async function saveSettings(patch) {
   }
   if (next.web && typeof next.web === "object") {
     if (next.web.enabled && !next.web.passwordHash) {
-      const err = new Error("开启远程访问前请先设置访问密码");
+      const err = new Error(t("server.settings.remoteNeedsPassword"));
       err.status = 400;
       throw err;
     }
     const webPort = Number(next.web.port);
     if (!Number.isInteger(webPort) || webPort < 1024 || webPort > 65535) {
-      const err = new Error("远程访问端口需为 1024–65535 之间的整数");
+      const err = new Error(t("server.settings.invalidPort"));
       err.status = 400;
       throw err;
     }
     next.web.port = webPort;
+  }
+  // 外观设置校验：语言/主题 id 只接受合法值，避免写入损坏配置
+  if (next.appearance && typeof next.appearance === "object") {
+    const appearance = { ...DEFAULT_SETTINGS.appearance, ...next.appearance };
+    if (!SUPPORTED_LANGUAGES.includes(appearance.language)) appearance.language = "auto";
+    if (!THEME_MODES.includes(appearance.mode)) appearance.mode = "manual";
+    for (const key of ["theme", "systemDarkTheme", "systemLightTheme"]) {
+      if (!THEME_ID_RE.test(String(appearance[key] || ""))) {
+        appearance[key] = DEFAULT_SETTINGS.appearance[key];
+      }
+    }
+    next.appearance = appearance;
   }
   // 最近使用的博客（最多 5 个）
   const recent = [];
@@ -304,7 +332,7 @@ async function scoreBlogDir(dir) {
   if (fs.existsSync(paths.config)) score += 5;
   if (fs.existsSync(path.join(dir, "node_modules"))) {
     score += 5;
-    features.push("依赖已安装");
+    features.push(t("server.settings.featureDepsInstalled"));
   }
   if (fs.existsSync(path.join(dir, ".git"))) {
     score += 3;
@@ -342,7 +370,7 @@ async function scoreBlogDir(dir) {
         else if (/\.(md|mdx)$/i.test(entry.name)) postCount += 1;
       }
     }
-    features.push(`${postCount} 篇文章`);
+    features.push(t("server.settings.featurePosts", { count: postCount }));
   }
 
   let mtime = null;

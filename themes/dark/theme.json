@@ -1,0 +1,22 @@
+{
+  "id": "dark",
+  "name": "暗色",
+  "nameI18n": {
+    "en-US": "Dark",
+    "zh-TW": "暗色"
+  },
+  "author": "Supermini233",
+  "version": "1.0.0",
+  "colorScheme": "dark",
+  "description": "面板默认暗色主题，与原有界面保持一致",
+  "descriptionI18n": {
+    "en-US": "Default dark theme, matching the original interface",
+    "zh-TW": "面板預設暗色主題，與原有介面保持一致"
+  },
+  "preview": {
+    "bg": "#0a0c11",
+    "panel": "#11141b",
+    "accent": "#5aa9ff",
+    "text": "#e6e9f0"
+  }
+}

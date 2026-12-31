@@ -1,6 +1,7 @@
 // 软件更新界面：顶栏更新徽标、更新弹窗、设置页「软件更新」卡片
 // 仅桌面版（window.desktop.update 存在）可用；网页版只展示版本号与提示
 import { api } from "./api.js";
+import { t } from "./i18n.js";
 import { el, clear, toast, modal, badge, field } from "./ui.js";
 
 let state = null;
@@ -9,11 +10,11 @@ let availableModalShownFor = "";
 let downloadedModalShownFor = "";
 const listeners = new Set();
 
-const INTERVAL_LABELS = {
-  startup: "仅启动时检查",
-  "6h": "每 6 小时",
-  daily: "每天",
-  weekly: "每周",
+const INTERVAL_LABEL_KEYS = {
+  startup: "update.intervalStartup",
+  "6h": "update.interval6h",
+  daily: "update.intervalDaily",
+  weekly: "update.intervalWeekly",
 };
 
 function fmtBytes(bytes) {
@@ -58,7 +59,7 @@ export function subscribeUpdate(listener) {
 }
 
 function notesNode(text) {
-  return el("pre", { class: "update-notes" }, String(text || "（该版本没有填写更新说明）"));
+  return el("pre", { class: "update-notes" }, String(text || t("update.noReleaseNotes")));
 }
 
 function showAvailableModal() {
@@ -67,27 +68,27 @@ function showAvailableModal() {
   const actions = [];
   if (!mandatory) {
     actions.push({
-      label: "跳过此版本",
+      label: t("update.skipVersion"),
       class: "ghost",
       onClick: async () => {
         await window.desktop.update.skip(version);
-        toast(`已跳过 v${version}，下次有新版本时会再提醒`, "info");
+        toast(t("update.skippedToast", { version }), "info");
       },
     });
-    actions.push({ label: "稍后提醒", class: "ghost", onClick: () => {} });
+    actions.push({ label: t("update.remindLater"), class: "ghost", onClick: () => {} });
   }
   actions.push({
-    label: "立即下载",
+    label: t("update.downloadNow"),
     class: "primary",
     onClick: () => {
-      toast("开始下载更新…", "info", 1800);
+      toast(t("update.downloadStarted"), "info", 1800);
       window.desktop.update.download().catch((error) => {
-        toast(error.message || "下载失败", "error", 6000);
+        toast(error.message || t("update.downloadFailed"), "error", 6000);
       });
     },
   });
   modal({
-    title: `发现新版本 v${version}`,
+    title: t("update.newVersionTitle", { version }),
     wide: true,
     content: el(
       "div",
@@ -95,19 +96,19 @@ function showAvailableModal() {
       el(
         "div",
         { class: "row wrap", style: { gap: "8px", alignItems: "center" } },
-        badge(`当前 v${currentVersion}`, "gray"),
+        badge(t("update.currentVersionBadge", { version: currentVersion }), "gray"),
         el("span", { class: "faint" }, "→"),
-        badge(`最新 v${version}`, "blue"),
-        mandatory ? badge("重要更新", "red") : null,
-        releaseDate ? el("span", { class: "tiny faint" }, `发布于 ${fmtDate(releaseDate)}`) : null,
+        badge(t("update.latestVersionBadge", { version }), "blue"),
+        mandatory ? badge(t("update.mandatoryBadge"), "red") : null,
+        releaseDate ? el("span", { class: "tiny faint" }, t("update.releasedAt", { date: fmtDate(releaseDate) })) : null,
       ),
       mandatory
-        ? el("div", { class: "hint-box tiny" }, "该版本标记为重要更新，建议尽快升级。")
+        ? el("div", { class: "hint-box tiny" }, t("update.mandatoryHint"))
         : null,
       notesNode(releaseNotes),
       state.isPortable
-        ? el("div", { class: "tiny faint" }, "便携版：下载完成后会保存新版程序，由你手动替换当前程序。")
-        : el("div", { class: "tiny faint" }, "下载完成后可一键重启并安装，更新过程不会影响博客文件。"),
+        ? el("div", { class: "tiny faint" }, t("update.portableHint"))
+        : el("div", { class: "tiny faint" }, t("update.installerHint")),
     ),
     actions,
   });
@@ -118,31 +119,31 @@ function showDownloadedModal() {
   const { version, manualReplace, filePath } = state;
   if (manualReplace) {
     modal({
-      title: `新版本 v${version} 已下载`,
+      title: t("update.downloadedPortableTitle", { version }),
       wide: true,
       content: el(
         "div",
         { class: "col", style: { gap: "10px" } },
-        el("div", { class: "small" }, "便携版无法自动覆盖正在运行的程序，请手动替换："),
+        el("div", { class: "small" }, t("update.portableManualReplace")),
         el("pre", { class: "update-notes" }, filePath || ""),
         el(
           "div",
           { class: "tiny faint", style: { lineHeight: "1.8" } },
-          "替换方法：点击「立即运行新版并退出」，新版启动后关闭旧程序；或点「打开所在文件夹」，自行把新程序复制到原来的位置覆盖。",
+          t("update.portableReplaceHowto"),
         ),
       ),
       actions: [
         {
-          label: "打开所在文件夹",
+          label: t("update.openFolder"),
           class: "ghost",
           onClick: async () => {
             await window.desktop.update.openFolder();
             return false;
           },
         },
-        { label: "稍后", class: "ghost", onClick: () => {} },
+        { label: t("update.later"), class: "ghost", onClick: () => {} },
         {
-          label: "立即运行新版并退出",
+          label: t("update.runNewAndExit"),
           class: "primary",
           onClick: async () => {
             await window.desktop.update.install();
@@ -153,18 +154,18 @@ function showDownloadedModal() {
     return;
   }
   modal({
-    title: `新版本 v${version} 已下载完成`,
+    title: t("update.downloadedTitle", { version }),
     wide: true,
     content: el(
       "div",
       { class: "col", style: { gap: "10px" } },
-      el("div", { class: "small" }, "点击「立即重启并安装」后，软件会自动退出、安装新版本并重新启动。"),
-      el("div", { class: "tiny faint" }, "正在运行的 astro dev / build 进程会在退出时自动停止，博客内容不会受影响。"),
+      el("div", { class: "small" }, t("update.installerReadyHint")),
+      el("div", { class: "tiny faint" }, t("update.installerProcessHint")),
     ),
     actions: [
-      { label: "稍后", class: "ghost", onClick: () => {} },
+      { label: t("update.later"), class: "ghost", onClick: () => {} },
       {
-        label: "立即重启并安装",
+        label: t("update.restartAndInstall"),
         class: "primary",
         onClick: async () => {
           await window.desktop.update.install();
@@ -183,14 +184,14 @@ function handleStateEvents() {
       availableModalShownFor = key;
       showAvailableModal();
     } else if (state.manualCheck && state.skipped && !state.mandatory) {
-      toast(`v${state.version} 已被跳过，可在设置中重新下载`, "info", 3200);
+      toast(t("update.skippedInfo", { version: state.version }), "info", 3200);
     }
   } else if (state.status === "not-available" && state.manualCheck) {
-    toast(`已是最新版本 v${state.currentVersion}`, "success", 2400);
+    toast(t("update.upToDateToast", { version: state.currentVersion }), "success", 2400);
   } else if (state.status === "dev" && state.manualCheck) {
-    toast("开发模式不检查更新（打包后的程序才可用）", "info", 2600);
+    toast(t("update.devModeToast"), "info", 2600);
   } else if (state.status === "error" && state.manualCheck) {
-    toast(`检查更新失败：${state.error || "未知错误"}`, "error", 6000);
+    toast(t("update.checkFailed", { error: state.error || t("update.unknownError") }), "error", 6000);
   } else if (state.status === "downloaded") {
     const key = `${state.version}-${state.manualReplace ? "portable" : "installer"}`;
     if (downloadedModalShownFor !== key) {
@@ -224,23 +225,23 @@ function paintBadge() {
   }
   const { status, version, percent, skipped, mandatory } = state;
   if (status === "available" && (!skipped || mandatory)) {
-    badgeNode.textContent = `新版本 v${version}`;
+    badgeNode.textContent = t("update.badgeAvailable", { version });
     badgeNode.style.display = "";
-    badgeNode.title = "发现新版本，点击查看";
+    badgeNode.title = t("update.badgeAvailableTitle");
     badgeNode.style.color = "var(--accent)";
-    badgeNode.style.borderColor = "rgba(90, 169, 255, .45)";
+    badgeNode.style.borderColor = "color-mix(in srgb, var(--accent) 45%, transparent)";
   } else if (status === "downloading") {
-    badgeNode.textContent = `更新下载中 ${Math.round(percent || 0)}%`;
+    badgeNode.textContent = t("update.badgeDownloading", { percent: Math.round(percent || 0) });
     badgeNode.style.display = "";
-    badgeNode.title = "点击查看更新设置";
-    badgeNode.style.color = "var(--warn, #ffb454)";
-    badgeNode.style.borderColor = "rgba(255, 180, 84, .4)";
+    badgeNode.title = t("update.badgeDownloadingTitle");
+    badgeNode.style.color = "var(--warn)";
+    badgeNode.style.borderColor = "color-mix(in srgb, var(--warn) 40%, transparent)";
   } else if (status === "downloaded") {
-    badgeNode.textContent = "更新已就绪";
+    badgeNode.textContent = t("update.badgeReady");
     badgeNode.style.display = "";
-    badgeNode.title = "点击安装更新";
-    badgeNode.style.color = "var(--ok, #7ee2b8)";
-    badgeNode.style.borderColor = "rgba(126, 226, 184, .4)";
+    badgeNode.title = t("update.badgeReadyTitle");
+    badgeNode.style.color = "var(--stat-green)";
+    badgeNode.style.borderColor = "color-mix(in srgb, var(--stat-green) 40%, transparent)";
   } else {
     badgeNode.style.display = "none";
   }
@@ -257,23 +258,23 @@ export function updateCard(ctx) {
   const intervalSelect = el(
     "select",
     {},
-    Object.entries(INTERVAL_LABELS).map(([value, label]) => el("option", { value }, label)),
+    Object.entries(INTERVAL_LABEL_KEYS).map(([value, key]) => el("option", { value }, t(key))),
   );
   const channelSelect = el(
     "select",
     {},
-    el("option", { value: "stable" }, "稳定版（仅正式 Release）"),
-    el("option", { value: "beta" }, "包含预发布版（Beta）"),
+    el("option", { value: "stable" }, t("update.channelStable")),
+    el("option", { value: "beta" }, t("update.channelBeta")),
   );
-  const ownerInput = el("input", { type: "text", placeholder: "GitHub 用户名 / 组织" });
-  const repoInput = el("input", { type: "text", placeholder: "仓库名" });
-  const tokenInput = el("input", { type: "password", placeholder: "可选：提高限额 / 私有仓库" });
-  const proxyInput = el("input", { type: "text", placeholder: "如 http://127.0.0.1:7890，留空跟随系统" });
+  const ownerInput = el("input", { type: "text", placeholder: t("update.ownerPlaceholder") });
+  const repoInput = el("input", { type: "text", placeholder: t("update.repoPlaceholder") });
+  const tokenInput = el("input", { type: "password", placeholder: t("update.tokenPlaceholder") });
+  const proxyInput = el("input", { type: "text", placeholder: t("update.proxyPlaceholder") });
 
   const fillConfig = (config) => {
     if (!config) return;
     autoCheckInput.checked = config.autoCheck !== false;
-    intervalSelect.value = INTERVAL_LABELS[config.interval] ? config.interval : "6h";
+    intervalSelect.value = INTERVAL_LABEL_KEYS[config.interval] ? config.interval : "6h";
     channelSelect.value = config.channel === "beta" ? "beta" : "stable";
     ownerInput.value = config.owner || "";
     repoInput.value = config.repo || "";
@@ -286,7 +287,7 @@ export function updateCard(ctx) {
     try {
       const next = await window.desktop.update.setConfig(patch);
       if (next) publish(next);
-      toast("更新设置已保存", "success", 1500);
+      toast(t("update.configSaved"), "success", 1500);
     } catch (error) {
       toast(error.message, "error", 5000);
     } finally {
@@ -305,7 +306,7 @@ export function updateCard(ctx) {
           try {
             await handler();
           } catch (error) {
-            toast(error.message || "操作失败", "error", 6000);
+            toast(error.message || t("common.operationFailed"), "error", 6000);
           } finally {
             if (button.isConnected) button.disabled = false;
           }
@@ -318,34 +319,51 @@ export function updateCard(ctx) {
     clear(statusBox);
     const s = current || state;
     if (!s) {
-      statusBox.appendChild(el("div", { class: "tiny faint" }, "读取更新状态…"));
+      statusBox.appendChild(el("div", { class: "tiny faint" }, t("update.loadingStatus")));
       return;
     }
     const { status, version, currentVersion, error, percent, transferred, total, bytesPerSecond, manualReplace, filePath } = s;
 
-    let statusText = "尚未检查更新";
+    let statusText = t("update.statusIdle");
     let statusColor = "var(--text-faint)";
     if (status === "checking") {
-      statusText = "正在检查更新…";
+      statusText = t("update.statusChecking");
       statusColor = "var(--text-dim)";
     } else if (status === "available") {
-      statusText = `发现新版本 v${version}（当前 v${currentVersion}）${s.mandatory ? " · 重要更新" : ""}`;
+      statusText = s.mandatory
+        ? t("update.statusAvailableMandatory", { version, current: currentVersion })
+        : t("update.statusAvailable", { version, current: currentVersion });
       statusColor = "var(--accent)";
     } else if (status === "not-available") {
-      statusText = `已是最新版本 v${currentVersion}`;
-      statusColor = "var(--ok, #7ee2b8)";
+      statusText = t("update.statusUpToDate", { version: currentVersion });
+      statusColor = "var(--stat-green)";
     } else if (status === "downloading") {
       const p = Math.round(percent || 0);
-      statusText = `正在下载 v${version}：${p}%（${fmtBytes(transferred)} / ${fmtBytes(total)}${bytesPerSecond ? ` · ${fmtBytes(bytesPerSecond)}/s` : ""}）`;
-      statusColor = "var(--warn, #ffb454)";
+      statusText = bytesPerSecond
+        ? t("update.statusDownloadingSpeed", {
+            version,
+            percent: p,
+            transferred: fmtBytes(transferred),
+            total: fmtBytes(total),
+            speed: fmtBytes(bytesPerSecond),
+          })
+        : t("update.statusDownloading", {
+            version,
+            percent: p,
+            transferred: fmtBytes(transferred),
+            total: fmtBytes(total),
+          });
+      statusColor = "var(--warn)";
     } else if (status === "downloaded") {
-      statusText = manualReplace ? `新版本 v${version} 已下载（便携版，需手动替换）` : `新版本 v${version} 已下载，等待安装`;
-      statusColor = "var(--ok, #7ee2b8)";
+      statusText = manualReplace
+        ? t("update.statusDownloadedPortable", { version })
+        : t("update.statusDownloaded", { version });
+      statusColor = "var(--stat-green)";
     } else if (status === "error") {
-      statusText = `更新失败：${error || "未知错误"}`;
+      statusText = t("update.statusFailed", { error: error || t("update.unknownError") });
       statusColor = "var(--danger)";
     } else if (status === "dev") {
-      statusText = "开发模式不检查更新（打包后可用）";
+      statusText = t("update.statusDev");
     }
 
     statusBox.appendChild(el("div", { class: "small", style: { color: statusColor } }, statusText));
@@ -364,7 +382,7 @@ export function updateCard(ctx) {
         el(
           "details",
           { class: "cfg-source" },
-          el("summary", { class: "tiny faint", style: { cursor: "pointer" } }, "查看更新日志"),
+          el("summary", { class: "tiny faint", style: { cursor: "pointer" } }, t("update.viewReleaseNotes")),
           notesNode(s.releaseNotes),
         ),
       );
@@ -375,23 +393,23 @@ export function updateCard(ctx) {
 
     const row = el("div", { class: "row wrap", style: { gap: "8px" } });
     row.appendChild(
-      actionButton(status === "checking" ? "检查中…" : "立即检查更新", "primary", async () => {
+      actionButton(status === "checking" ? t("update.checking") : t("update.checkNow"), "primary", async () => {
         await window.desktop.update.check();
       }),
     );
     if (status === "available") {
       row.appendChild(
-        actionButton("下载更新", "primary", async () => {
-          toast("开始下载更新…", "info", 1800);
+        actionButton(t("update.downloadUpdate"), "primary", async () => {
+          toast(t("update.downloadStarted"), "info", 1800);
           await window.desktop.update.download();
         }),
       );
       if (!s.mandatory) {
         row.appendChild(
-          actionButton("跳过此版本", "ghost", async () => {
+          actionButton(t("update.skipVersion"), "ghost", async () => {
             const next = await window.desktop.update.skip(version);
             if (next) publish(next);
-            toast(`已跳过 v${version}`, "info", 1800);
+            toast(t("update.skippedShort", { version }), "info", 1800);
           }),
         );
       }
@@ -399,18 +417,18 @@ export function updateCard(ctx) {
     if (status === "downloaded") {
       if (manualReplace) {
         row.appendChild(
-          actionButton("打开所在文件夹", "ghost", async () => {
+          actionButton(t("update.openFolder"), "ghost", async () => {
             await window.desktop.update.openFolder();
           }),
         );
         row.appendChild(
-          actionButton("立即运行新版并退出", "primary", async () => {
+          actionButton(t("update.runNewAndExit"), "primary", async () => {
             await window.desktop.update.install();
           }),
         );
       } else {
         row.appendChild(
-          actionButton("立即重启并安装", "primary", async () => {
+          actionButton(t("update.restartAndInstall"), "primary", async () => {
             await window.desktop.update.install();
           }),
         );
@@ -420,41 +438,47 @@ export function updateCard(ctx) {
 
     if (s.lastCheckAt) {
       statusBox.appendChild(
-        el("div", { class: "tiny faint" }, `上次检查：${fmtDate(s.lastCheckAt)}${s.lastResult ? ` · ${s.lastResult}` : ""}`),
+        el(
+          "div",
+          { class: "tiny faint" },
+          s.lastResult
+            ? t("update.lastCheckWithResult", { date: fmtDate(s.lastCheckAt), result: s.lastResult })
+            : t("update.lastCheck", { date: fmtDate(s.lastCheckAt) }),
+        ),
       );
     }
   };
 
   form.appendChild(
-    el("label", { class: "chk-row" }, autoCheckInput, "自动检查更新（启动 15 秒后检查一次）"),
+    el("label", { class: "chk-row" }, autoCheckInput, t("update.autoCheckLabel")),
   );
   form.appendChild(
     el(
       "div",
       { class: "form-row" },
-      field("检查频率", intervalSelect),
-      field("更新通道", channelSelect),
+      field(t("update.checkInterval"), intervalSelect),
+      field(t("update.updateChannel"), channelSelect),
     ),
   );
   form.appendChild(
     el(
       "details",
       { class: "cfg-source" },
-      el("summary", { class: "tiny faint", style: { cursor: "pointer", padding: "4px 0" } }, "高级：更新源、GitHub Token、代理"),
+      el("summary", { class: "tiny faint", style: { cursor: "pointer", padding: "4px 0" } }, t("update.advancedSummary")),
       el(
         "div",
         { class: "form-grid", style: { marginTop: "8px" } },
         el(
           "div",
           { class: "form-row" },
-          field("GitHub 用户名 / 组织", ownerInput),
-          field("仓库名", repoInput),
+          field(t("update.ownerPlaceholder"), ownerInput),
+          field(t("update.repoPlaceholder"), repoInput),
         ),
         el(
           "div",
           { class: "form-row" },
-          field("GitHub Token（可选）", tokenInput, { hint: "用于提高 API 限额或访问私有仓库，仅保存在本机" }),
-          field("代理地址（可选）", proxyInput, { hint: "留空跟随系统代理；例 http://127.0.0.1:7890" }),
+          field(t("update.tokenLabel"), tokenInput, { hint: t("update.tokenHint") }),
+          field(t("update.proxyLabel"), proxyInput, { hint: t("update.proxyHint") }),
         ),
       ),
     ),
@@ -481,10 +505,10 @@ export function updateCard(ctx) {
                 proxy: proxyInput.value,
               }),
           },
-          "保存更新设置",
+          t("update.saveConfig"),
         ),
       ),
-      el("span", { class: "tiny faint" }, "更新源默认指向 GitHub Release：huang233893/Firefly-Astro-Manager"),
+      el("span", { class: "tiny faint" }, t("update.sourceHint")),
     ),
   );
 
@@ -509,8 +533,8 @@ export function updateCard(ctx) {
     el(
       "div",
       { class: "card-title" },
-      el("h2", {}, "软件更新"),
-      el("span", { class: "tiny faint" }, state ? `当前版本 v${state.currentVersion}` : "GitHub Release"),
+      el("h2", {}, t("update.sectionTitle")),
+      el("span", { class: "tiny faint" }, state ? t("update.currentVersion", { version: state.currentVersion }) : "GitHub Release"),
     ),
     el(
       "div",
@@ -521,7 +545,7 @@ export function updateCard(ctx) {
       el(
         "div",
         { class: "tiny faint", style: { lineHeight: "1.7" } },
-        "更新从 GitHub Release 获取：安装版会自动下载并静默安装；便携版会下载新版程序到临时目录，由你手动替换。",
+        t("update.footerHint"),
       ),
     ),
   );
@@ -529,10 +553,10 @@ export function updateCard(ctx) {
 
 /** 网页版：只显示版本与说明 */
 export function webUpdateCard() {
-  const versionNode = el("span", { class: "tiny faint" }, "读取版本…");
+  const versionNode = el("span", { class: "tiny faint" }, t("update.loadingVersion"));
   api("/app/version")
     .then((info) => {
-      versionNode.textContent = info.version ? `当前版本 v${info.version}` : "";
+      versionNode.textContent = info.version ? t("update.currentVersion", { version: info.version }) : "";
     })
     .catch(() => {
       versionNode.textContent = "";
@@ -540,11 +564,11 @@ export function webUpdateCard() {
   return el(
     "div",
     { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, "软件更新"), versionNode),
+    el("div", { class: "card-title" }, el("h2", {}, t("update.sectionTitle")), versionNode),
     el(
       "div",
       { class: "tiny faint", style: { lineHeight: "1.7" } },
-      "当前是网页版（通过浏览器访问）。软件更新由桌面程序负责：请在运行本软件的电脑上打开桌面版的「设置 → 软件更新」检查并安装新版本；更新后网页版刷新即可使用新功能。",
+      t("update.webCardHint"),
     ),
   );
 }

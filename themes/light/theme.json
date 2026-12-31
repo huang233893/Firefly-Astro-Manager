@@ -1,0 +1,22 @@
+{
+  "id": "light",
+  "name": "浅色",
+  "nameI18n": {
+    "en-US": "Light",
+    "zh-TW": "淺色"
+  },
+  "author": "Supermini233",
+  "version": "1.0.0",
+  "colorScheme": "light",
+  "description": "面板官方浅色主题，适合日间或明亮环境使用",
+  "descriptionI18n": {
+    "en-US": "Official light theme for daytime or bright environments",
+    "zh-TW": "面板官方淺色主題，適合日間或明亮環境使用"
+  },
+  "preview": {
+    "bg": "#f5f6fa",
+    "panel": "#ffffff",
+    "accent": "#2f7fe0",
+    "text": "#1f2737"
+  }
+}
