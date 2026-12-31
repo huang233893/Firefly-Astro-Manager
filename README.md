@@ -24,6 +24,9 @@
 - 📝 **目标博客约定**：Firefly 6.x（Astro 7.x），文章位于 `src/content/posts/**/*.md`，配置位于 `src/config/*.ts`，frontmatter 字段顺序 `title / published / description / image / tags / category / slug / draft / pinned / lang / author / password / passwordHint / license* / sourceLink`
 - 🔄 **自动更新**：基于 GitHub Release 检查 / 下载 / 安装新版本（安装版静默安装、便携版手动替换）
 
+> [!IMPORTANT]
+> 本仓库是 **Firefly Astro Manager 软件本身** 的源码仓库（`huang233893/Firefly-Astro-Manager`），**不是** Astro 博客项目的内容仓库；博客文章、配置与本地数据不会被上传到这里。
+
 ## 目录
 
 - [功能亮点](#功能亮点)
@@ -221,6 +224,25 @@ npm run dist
 
 ### 发布新版本
 
+#### 方式一：上传助手（推荐）
+
+`npm run upload` 会先做安全校验（只允许操作本软件仓库 `huang233893/Firefly-Astro-Manager`，不会上传到任何博客项目仓库），再帮你提交源码并发布 Release：
+
+```powershell
+npm run upload                                          # 交互式菜单（上传仓库 / 发布 Release / 两者）
+npm run upload -- repo                                  # 只上传源码仓库（git 提交并推送到 main）
+npm run upload -- repo --message "feat: 新增功能"        # 自定义提交说明
+npm run upload -- release patch --notes "更新说明"       # 只发布 Release（自动升级版本并上传）
+npm run upload -- release 1.2.0 --skip-build --notes "…" # 使用已有产物发布
+npm run upload -- all patch --notes "更新说明"           # 先上传源码仓库，再发布 Release
+npm run upload -- repo --dry-run                        # 只预览将要提交的文件，不提交、不推送
+```
+
+- 上传助手会校验 `package.json`、`origin` 远端与暂存文件：不是软件仓库、远端不匹配、或暂存区出现 `node_modules/`、`release/`、`data/`、`.trae/`、日志等文件时会**取消并终止**
+- Token 可设置环境变量 `$env:GH_TOKEN`、写入被忽略的 `.trae/gh-token.txt`，或在交互模式下按提示输入（不回显、不保存）
+
+#### 方式二：直接使用发布脚本
+
 1. 在 GitHub 仓库生成具有 **Contents 写权限** 的 Token，并设置环境变量：`$env:GH_TOKEN="ghp_xxx"`。
 2. 执行发布脚本（会自动升级版本号 → 打包 → 校验产物 → 生成 `SHA256SUMS.txt` → 创建 Release 并上传全部产物）：
 
@@ -275,6 +297,7 @@ Astro-Ai-Manager/
 │  └─ js/{api,ui,app,onboarding,update-ui}.js + js/pages/*.js（11 个页面模块，含友链管理）
 ├─ scripts/
 │  ├─ make-icons.mjs        # 纯 Node 生成 build/icon.ico、build/icon.png、public/icon.png
+│  ├─ publish.mjs           # 上传助手：校验目标仓库 → 提交推送源码 / 发布 Release（防止误上传到博客仓库）
 │  ├─ release.mjs           # 发布新版本：升级版本号 → 打包 → 生成 SHA256SUMS → 上传 GitHub Release
 │  └─ selftest.mjs          # 接口回归自测脚本（48 项）
 ├─ build/                   # 打包资源（icon.ico / icon.png）
