@@ -27,19 +27,50 @@
 > [!IMPORTANT]
 > 本仓库是 **Firefly Astro Manager 软件本身** 的源码仓库（`huang233893/Firefly-Astro-Manager`），**不是** Astro 博客项目的内容仓库；博客文章、配置与本地数据不会被上传到这里。
 
+## 项目文档 Wiki
+
+完整项目文档位于仓库 [`docs/wiki/`](docs/wiki/Home.md)：
+
+| 文档 | 内容 |
+|---|---|
+| [📖 Wiki 首页](docs/wiki/Home.md) | 项目定位、能力总览、快速开始、系统架构图、仓库地图与文档索引 |
+| [🏗️ 架构总览](docs/wiki/Architecture.md) | 进程与运行时模型、启动时序、请求管道、核心数据流、安全模型、扩展点 |
+| [🖥️ 前端与页面](docs/wiki/Frontend-and-Pages.md) | 无构建前端、hash 路由、核心模块、12 个页面详解、响应式与 PWA |
+| [🔌 API 参考](docs/wiki/API-Reference.md) | 84 个 REST / SSE 接口的完整参数、响应、权限与错误码 |
+| [💾 数据与存储](docs/wiki/Data-and-Storage.md) | 数据目录、`settings.json` 全字段、文章 / 集合 / 配置 / 媒体 / 备份 / Git / 主题的磁盘格式 |
+| [🎨 主题与多语言](docs/wiki/Themes-and-i18n.md) | 自定义主题清单与 97 个 CSS 令牌、热重载、i18n 架构与新增语言指南 |
+| [🪟 桌面端与自动更新](docs/wiki/Desktop-and-Updates.md) | Electron 生命周期、托盘与关闭行为、`window.desktop` API、更新流程、打包配置 |
+| [🚀 开发与发布](docs/wiki/Development-and-Release.md) | 本地开发、npm 脚本、版本管理、发布脚本、上传助手、自测与发布清单 |
+| [🧰 排障与 FAQ](docs/wiki/Troubleshooting.md) | 启动 / 端口 / 登录 / 更新 / Git / 主题 / 多语言 / 运行 / 打包常见问题 |
+
 ## 目录
 
-- [功能亮点](#功能亮点)
-- [下载安装](#下载安装)
-- [快速开始](#快速开始)
-- [功能详解](#功能详解)
-- [多语言与自定义主题](#多语言与自定义主题)
-- [软件更新](#软件更新)
-- [Web 远程访问与移动端](#web-远程访问与移动端)
-- [打包与发布](#打包与发布)
-- [目录结构](#目录结构)
-- [常用接口](#常用接口)
-- [常见问题](#常见问题)
+- [Firefly Astro Manager](#firefly-astro-manager)
+  - [项目文档 Wiki](#项目文档-wiki)
+  - [目录](#目录)
+  - [功能亮点](#功能亮点)
+  - [下载安装](#下载安装)
+  - [快速开始](#快速开始)
+    - [源码运行（桌面开发模式）](#源码运行桌面开发模式)
+    - [网页方式运行](#网页方式运行)
+    - [接口回归自测](#接口回归自测)
+  - [功能详解](#功能详解)
+  - [多语言与自定义主题](#多语言与自定义主题)
+    - [多语言](#多语言)
+    - [自定义主题](#自定义主题)
+  - [软件更新](#软件更新)
+  - [Web 远程访问与移动端](#web-远程访问与移动端)
+  - [打包与发布](#打包与发布)
+    - [本地打包](#本地打包)
+    - [打包产物](#打包产物)
+    - [发布新版本](#发布新版本)
+      - [方式一：上传助手（推荐）](#方式一上传助手推荐)
+      - [方式二：直接使用发布脚本](#方式二直接使用发布脚本)
+    - [版本号管理（统一入口）](#版本号管理统一入口)
+    - [打包配置要点（`electron-builder.yml`）](#打包配置要点electron-builderyml)
+  - [目录结构](#目录结构)
+  - [常用接口](#常用接口)
+  - [常见问题](#常见问题)
 
 ## 功能亮点
 
@@ -398,6 +429,7 @@ Astro-Ai-Manager/
 │  ├─ version.mjs           # 版本号统一管理：package.json 唯一来源，同步 package-lock.json
 │  └─ selftest.mjs          # 接口回归自测脚本（69 项，含多语言与主题用例）
 ├─ build/                   # 打包资源（icon.ico / icon.png）
+├─ docs/wiki/               # 完整项目 Wiki（架构 / API / 数据 / 主题与多语言 / 桌面与更新 / 开发发布 / 排障）
 ├─ electron-builder.yml     # 打包配置（NSIS + portable + GitHub publish）
 ├─ package.json
 └─ release/                 # 打包产物输出目录（已 gitignore）

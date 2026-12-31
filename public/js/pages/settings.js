@@ -10,6 +10,7 @@ export async function mount(view, ctx) {
   clear(body);
 
   const web = settings.web || {};
+  const isDesktop = Boolean(window.desktop?.isDesktop);
 
   const blogRootInput = el("input", { type: "text", value: settings.blogRoot });
   const portInput = el("input", { type: "number", value: settings.previewPort });
@@ -65,7 +66,42 @@ export async function mount(view, ctx) {
   });
   const newPasswordInput = el("input", { type: "password", placeholder: t("settings.passwordMinHint") });
   const confirmPasswordInput = el("input", { type: "password", placeholder: t("settings.confirmPasswordPlaceholder") });
-  const netBox = el("div", { class: "col", style: { gap: "10px" } }, loadingState(t("settings.loadingNetwork")));
+  const netBox = el("div", { class: "col settings-network", style: { gap: "10px" } }, loadingState(t("settings.loadingNetwork")));
+
+  /* ---------- 设置页布局辅助 ---------- */
+  const cardHead = (title, desc, right) =>
+    el(
+      "div",
+      { class: "settings-card-head" },
+      el("div", { class: "card-title" }, el("h2", {}, title), right || null),
+      desc ? el("div", { class: "settings-card-desc" }, desc) : null,
+    );
+  const subHead = (title, right) =>
+    el("div", { class: "settings-subsection-head" }, el("h3", {}, title), right || null);
+  const settingsGrid = (...children) => el("div", { class: "settings-grid" }, ...children);
+  const settingsGrid3 = (...children) => el("div", { class: "settings-grid cols-3" }, ...children);
+  const wide = (node) => {
+    node.classList.add("settings-span-2");
+    return node;
+  };
+  const actions = (...children) => el("div", { class: "settings-actions" }, ...children);
+  const toggleRow = (input, label) =>
+    el("label", { class: "chk-row" }, input, el("span", { class: "chk-row-text" }, label));
+
+  const collectBlog = () => ({
+    blogRoot: blogRootInput.value.trim(),
+    previewPort: Number(portInput.value) || 4321,
+    timezoneOffset: tzInput.value.trim() || "+08:00",
+    editorFontSize: Number(fontSizeInput.value) || 14,
+    historyLimit: Number(historyInput.value) || 30,
+    autoBackupOnEdit: autoBackupInput.checked,
+  });
+
+  const collectGit = () => ({
+    remote: remoteInput.value.trim() || "origin",
+    branch: branchInput.value.trim() || "main",
+    commitTemplate: templateInput.value.trim(),
+  });
 
   const collectWeb = () => ({
     enabled: webEnabledInput.checked,
@@ -78,26 +114,10 @@ export async function mount(view, ctx) {
         : Number(webIdleInput.value) || 0,
   });
 
-  const save = async (button, { restart = false } = {}) => {
+  const saveGroup = async (button, patch, { restart = false } = {}) => {
     button.disabled = true;
     try {
-      await api("/settings", {
-        method: "PUT",
-        body: {
-          blogRoot: blogRootInput.value.trim(),
-          previewPort: Number(portInput.value) || 4321,
-          timezoneOffset: tzInput.value.trim() || "+08:00",
-          editorFontSize: Number(fontSizeInput.value) || 14,
-          historyLimit: Number(historyInput.value) || 30,
-          autoBackupOnEdit: autoBackupInput.checked,
-          git: {
-            remote: remoteInput.value.trim() || "origin",
-            branch: branchInput.value.trim() || "main",
-            commitTemplate: templateInput.value.trim(),
-          },
-          web: collectWeb(),
-        },
-      });
+      await api("/settings", { method: "PUT", body: patch });
       toast(t("settings.saved"), "success");
       if (restart && window.desktop?.restart) {
         await window.desktop.restart();
@@ -301,13 +321,12 @@ export async function mount(view, ctx) {
     }
   };
 
-  const isDesktop = Boolean(window.desktop?.isDesktop);
   const restartButton = isDesktop
     ? el(
         "button",
         {
           class: "btn",
-          onclick: (event) => save(event.currentTarget, { restart: true }),
+          onclick: (event) => saveGroup(event.currentTarget, { web: collectWeb() }, { restart: true }),
           title: t("settings.saveAndRestartTitle"),
         },
         t("settings.saveAndRestart"),
@@ -325,7 +344,7 @@ export async function mount(view, ctx) {
           el("option", { value: "quit" }, t("settings.closeActionQuit")),
         );
         const autoLaunchInput = el("input", { type: "checkbox" });
-        const trayStatus = el("div", { class: "tiny faint", style: { lineHeight: "1.7" } }, t("settings.loadingDesktopSettings"));
+        const trayStatus = el("div", { class: "tiny faint settings-note", style: { lineHeight: "1.7" } }, t("settings.loadingDesktopSettings"));
         const renderConfig = (cfg) => {
           closeSelect.value = cfg.closeAction || "ask";
           autoLaunchInput.checked = Boolean(cfg.autoLaunch);
@@ -358,144 +377,123 @@ export async function mount(view, ctx) {
           );
         return el(
           "div",
-          { class: "card" },
-          el("div", { class: "card-title" }, el("h2", {}, t("settings.desktopSectionTitle"))),
+          { class: "card settings-card" },
+          cardHead(t("settings.desktopSectionTitle"), t("settings.desktopSectionHint")),
           el(
             "div",
             { class: "form-grid" },
             field(t("settings.closeWindowLabel"), closeSelect, { hint: t("settings.closeWindowHint") }),
-            el("label", { class: "chk-row" }, autoLaunchInput, t("settings.autoLaunchLabel")),
+            toggleRow(autoLaunchInput, t("settings.autoLaunchLabel")),
             trayStatus,
           ),
         );
       })()
     : null;
 
+  /* ---------- Web 远程访问 ---------- */
   const webCard = el(
     "div",
-    { class: "card" },
-    el(
-      "div",
-      { class: "card-title" },
-      el("h2", {}, t("settings.webSectionTitle")),
-      el("span", { class: "tiny faint" }, t("settings.webSectionHint")),
+    { class: "card settings-card" },
+    cardHead(
+      t("settings.webSectionTitle"),
+      t("settings.webSectionHint"),
+      badge(web.enabled ? t("settings.webEnabledStatus") : t("settings.webDisabledStatus"), web.enabled ? "green" : "gray"),
     ),
     el(
       "div",
-      { class: "web-grid" },
+      { class: "settings-subsection" },
+      subHead(t("settings.accessSettingsTitle")),
       el(
         "div",
         { class: "form-grid" },
-        el(
-          "div",
-          { class: "card-title", style: { marginBottom: "0" } },
-          el("h2", {}, t("settings.accessSettingsTitle")),
-          el(
-            "span",
-            { class: "tiny faint" },
-            web.enabled ? t("settings.webEnabledStatus") : t("settings.webDisabledStatus"),
-          ),
-        ),
-        el("label", { class: "chk-row" }, webEnabledInput, t("settings.enableWebLabel")),
-        el(
-          "div",
-          { class: "form-row" },
+        toggleRow(webEnabledInput, t("settings.enableWebLabel")),
+        settingsGrid(
           field(t("settings.webPortLabel"), webPortInput, { hint: t("settings.webPortHint") }),
-          field(t("settings.idleLabel"), webIdleInput, {
-            hint: t("settings.idleHint"),
-          }),
+          field(t("settings.idleLabel"), webIdleInput, { hint: t("settings.idleHint") }),
         ),
         idleCustomField,
-        el(
-          "div",
-          { class: "chk-stack" },
-          el("label", { class: "chk-row" }, webReadOnlyInput, t("settings.readOnlyLabel")),
-          el("label", { class: "chk-row" }, webAuthLocalInput, t("settings.authLocalLabel")),
-        ),
-        el(
-          "div",
-          { class: "row wrap" },
-          el("button", { class: "btn primary", onclick: (event) => save(event.currentTarget) }, t("settings.saveWeb")),
+        toggleRow(webReadOnlyInput, t("settings.readOnlyLabel")),
+        toggleRow(webAuthLocalInput, t("settings.authLocalLabel")),
+        actions(
+          el(
+            "button",
+            { class: "btn primary", onclick: (event) => saveGroup(event.currentTarget, { web: collectWeb() }) },
+            t("settings.saveWeb"),
+          ),
           restartButton,
           el("button", { class: "btn ghost", onclick: () => loadNetwork() }, t("settings.refreshAddress")),
         ),
         el(
           "div",
-          { class: "tiny faint" },
+          { class: "tiny faint settings-note" },
           isDesktop ? t("settings.webRestartHintDesktop") : t("settings.webRestartHintWeb"),
         ),
       ),
+    ),
+    el(
+      "div",
+      { class: "settings-subsection" },
+      subHead(
+        t("settings.passwordTitle"),
+        web.hasPassword ? badge(t("settings.passwordSet"), "green") : badge(t("settings.passwordNotSet"), "warn"),
+      ),
+      el("div", { class: "tiny faint settings-subsection-desc" }, t("settings.passwordSectionHint")),
       el(
         "div",
-        { class: "form-grid web-col-pass" },
-        el(
-          "div",
-          { class: "card-title", style: { marginBottom: "0" } },
-          el("h2", {}, t("settings.passwordTitle")),
-          el(
-            "span",
-            { class: "tiny faint" },
-            web.hasPassword ? t("settings.passwordSet") : t("settings.passwordNotSet"),
-          ),
-        ),
-        el(
-          "div",
-          { class: "form-row" },
+        { class: "form-grid" },
+        settingsGrid3(
           field(t("settings.currentPassword"), currentPasswordInput),
           field(t("settings.newPassword"), newPasswordInput, { hint: t("settings.passwordMinHint") }),
+          field(t("settings.confirmPassword"), confirmPasswordInput),
         ),
-        field(t("settings.confirmPassword"), confirmPasswordInput),
-        el(
-          "div",
-          { class: "row wrap" },
+        actions(
           el("button", { class: "btn", onclick: (event) => savePassword(event.currentTarget) }, t("settings.savePassword")),
           web.hasPassword
             ? el("button", { class: "btn ghost danger", onclick: (event) => logoutAll(event.currentTarget) }, t("settings.logoutAll"))
             : null,
-          !window.desktop?.isDesktop
-            ? el("button", { class: "btn ghost", onclick: logoutSelf }, t("settings.logoutSelf"))
-            : null,
+          !isDesktop ? el("button", { class: "btn ghost", onclick: logoutSelf }, t("settings.logoutSelf")) : null,
         ),
       ),
     ),
-    el("div", { class: "divider" }),
     el(
       "div",
-      { class: "card-title", style: { marginBottom: "8px" } },
-      el("h2", {}, t("settings.addressSectionTitle")),
+      { class: "settings-subsection" },
+      subHead(t("settings.addressSectionTitle")),
+      netBox,
     ),
-    netBox,
   );
 
+  /* ---------- 博客与运行 ---------- */
   const blogCard = el(
     "div",
-    { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, t("settings.blogSectionTitle"))),
+    { class: "card settings-card" },
+    cardHead(t("settings.blogSectionTitle"), t("settings.blogSectionHint")),
     el(
       "div",
       { class: "form-grid" },
       field(
         t("settings.blogRoot"),
-        el("div", { class: "row" }, blogRootInput, el("button", { class: "btn ghost", onclick: browse }, t("settings.browse"))),
+        el(
+          "div",
+          { class: "settings-inline" },
+          blogRootInput,
+          el("button", { class: "btn ghost", onclick: browse }, t("settings.browse")),
+        ),
         { hint: t("settings.blogRootHint") },
       ),
-      el(
-        "div",
-        { class: "form-row" },
+      settingsGrid(
         field(t("settings.previewPort"), portInput, { hint: t("settings.previewPortHint") }),
         field(t("settings.timezoneOffset"), tzInput, { hint: t("settings.timezoneOffsetHint") }),
-      ),
-      el(
-        "div",
-        { class: "form-row" },
         field(t("settings.editorFontSize"), fontSizeInput),
         field(t("settings.historyLimit"), historyInput, { hint: t("settings.historyLimitHint") }),
       ),
-      el("label", { class: "chk-row" }, autoBackupInput, t("settings.autoBackupLabel")),
-      el(
-        "div",
-        { class: "row wrap" },
-        el("button", { class: "btn primary", onclick: (event) => save(event.currentTarget) }, t("settings.saveSettings")),
+      toggleRow(autoBackupInput, t("settings.autoBackupLabel")),
+      actions(
+        el(
+          "button",
+          { class: "btn primary", onclick: (event) => saveGroup(event.currentTarget, collectBlog()) },
+          t("settings.saveSettings"),
+        ),
         el("button", { class: "btn", onclick: (event) => rescan(event.currentTarget) }, t("settings.rescanBlogs")),
         el(
           "button",
@@ -508,65 +506,52 @@ export async function mount(view, ctx) {
           t("settings.openBlogDir"),
         ),
       ),
-      el(
-        "div",
-        { class: "tiny faint" },
-        t("settings.previewPortNotice"),
-      ),
+      el("div", { class: "tiny faint settings-note" }, t("settings.previewPortNotice")),
     ),
   );
 
+  /* ---------- Git 默认值 ---------- */
   const gitCard = el(
     "div",
-    { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, t("settings.gitDefaultsTitle"))),
+    { class: "card settings-card" },
+    cardHead(t("settings.gitDefaultsTitle"), t("settings.gitSectionHint")),
     el(
       "div",
       { class: "form-grid" },
-      el(
-        "div",
-        { class: "form-row" },
+      settingsGrid(
         field(t("settings.remoteName"), remoteInput),
         field(t("settings.defaultBranch"), branchInput),
       ),
-      field(t("settings.commitTemplate"), templateInput, { hint: t("settings.commitTemplateHint") }),
-      el(
-        "div",
-        { class: "row wrap" },
-        el("button", { class: "btn", onclick: (event) => save(event.currentTarget) }, t("settings.saveGit")),
+      wide(field(t("settings.commitTemplate"), templateInput, { hint: t("settings.commitTemplateHint") })),
+      actions(
+        el(
+          "button",
+          { class: "btn", onclick: (event) => saveGroup(event.currentTarget, { git: collectGit() }) },
+          t("settings.saveGit"),
+        ),
       ),
     ),
   );
 
+  /* ---------- 最近使用与路径信息 ---------- */
   const recentCard = el(
     "div",
-    { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, t("settings.recentBlogs"))),
+    { class: "card settings-card" },
+    cardHead(t("settings.recentBlogs")),
     settings.recentBlogs?.length
       ? el(
           "div",
-          { class: "col", style: { gap: "6px" } },
+          { class: "settings-recent-list" },
           settings.recentBlogs.map((dir) =>
             el(
               "div",
-              { class: "row" },
-              el("span", { class: "mono tiny", style: { flex: "1", wordBreak: "break-all" } }, dir),
-              dir === settings.blogRoot ? el("span", { class: "badge blue" }, t("settings.currentBadge")) : null,
+              { class: "settings-recent-row" },
+              el("span", { class: "mono tiny settings-recent-path" }, dir),
+              dir === settings.blogRoot ? badge(t("settings.currentBadge"), "blue") : null,
             ),
           ),
         )
       : el("div", { class: "tiny faint" }, t("settings.noRecentBlogs")),
-  );
-
-  const aboutCard = el(
-    "div",
-    { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, t("settings.aboutTitle"))),
-    el(
-      "div",
-      { class: "small muted", style: { lineHeight: "1.8" } },
-      t("settings.aboutDescription"),
-    ),
   );
 
   const pathEntries = Object.entries(settings.blogPaths || {});
@@ -581,36 +566,47 @@ export async function mount(view, ctx) {
       ]),
     );
   const pathsCard = el(
-    "div",
-    { class: "card" },
-    el("div", { class: "card-title" }, el("h2", {}, t("settings.detectedPaths"))),
+    "details",
+    { class: "card settings-collapse" },
+    el(
+      "summary",
+      { class: "settings-collapse-summary" },
+      el("span", { class: "settings-collapse-title" }, t("settings.detectedPaths")),
+      el("span", { class: "badge gray" }, String(pathEntries.length)),
+    ),
     el(
       "div",
-      { class: "kv-columns" },
-      renderPathList(pathEntries.slice(0, pathMid)),
-      renderPathList(pathEntries.slice(pathMid)),
+      { class: "settings-collapse-body" },
+      el(
+        "div",
+        { class: "kv-columns settings-path-list" },
+        renderPathList(pathEntries.slice(0, pathMid)),
+        renderPathList(pathEntries.slice(pathMid)),
+      ),
     ),
+  );
+
+  const aboutCard = el(
+    "div",
+    { class: "card settings-card" },
+    cardHead(t("settings.aboutTitle")),
+    el("div", { class: "small muted settings-about" }, t("settings.aboutDescription")),
   );
 
   body.appendChild(
     el(
       "div",
       { class: "settings-page" },
-      el(
-        "div",
-        { class: "grid cols-2 settings-grid" },
-        blogCard,
-        el("div", { class: "col settings-col" }, gitCard, recentCard),
-      ),
-      el(
-        "div",
-        { class: "grid cols-2 settings-grid" },
-        el("div", { class: "col settings-col" }, desktopCard, aboutCard),
-        el("div", { class: "col settings-col" }, isDesktop ? updateCard(ctx) : webUpdateCard()),
-      ),
+      blogCard,
+      gitCard,
+      desktopCard,
       webCard,
+      isDesktop ? updateCard(ctx) || webUpdateCard() : webUpdateCard(),
+      recentCard,
       pathsCard,
+      aboutCard,
     ),
   );
+
   loadNetwork();
 }

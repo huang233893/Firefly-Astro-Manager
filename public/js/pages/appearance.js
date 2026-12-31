@@ -34,6 +34,15 @@ function schemeLabel(scheme) {
   return scheme === "light" ? t("appearance.schemeLight") : t("appearance.schemeDark");
 }
 
+function cardHead(title, desc, right) {
+  return el(
+    "div",
+    { class: "settings-card-head" },
+    el("div", { class: "card-title" }, el("h2", {}, title), right || null),
+    desc ? el("div", { class: "settings-card-desc" }, desc) : null,
+  );
+}
+
 export async function mount(view, ctx) {
   const body = el("div", { class: "col", style: { gap: "14px" } }, loadingState(t("appearance.loading")));
   view.appendChild(body);
@@ -249,13 +258,17 @@ export async function mount(view, ctx) {
     );
     const languageCard = el(
       "div",
-      { class: "card" },
-      el("div", { class: "card-title" }, el("h2", {}, t("appearance.languageTitle"))),
+      { class: "card settings-card" },
+      cardHead(t("appearance.languageTitle"), t("appearance.languageHint"), badge(locale, "gray")),
       el(
         "div",
         { class: "form-grid" },
-        el("label", { class: "field" }, el("span", {}, t("appearance.languageLabel")), languageSelect, el("span", { class: "tiny faint" }, t("appearance.languageHint"))),
-        el("div", { class: "tiny faint" }, t("appearance.languageAutoHint", { locale })),
+        el(
+          "div",
+          { class: "settings-grid" },
+          el("label", { class: "field" }, el("span", {}, t("appearance.languageLabel")), languageSelect),
+        ),
+        el("div", { class: "tiny faint settings-note" }, t("appearance.languageAutoHint", { locale })),
       ),
     );
 
@@ -292,55 +305,76 @@ export async function mount(view, ctx) {
     const isSystem = appearance.mode === "system";
     const modeCard = el(
       "div",
-      { class: "card" },
-      el("div", { class: "card-title" }, el("h2", {}, t("appearance.themeModeTitle"))),
+      { class: "card settings-card" },
+      cardHead(
+        t("appearance.themeModeTitle"),
+        t("appearance.modeHint"),
+        badge(isSystem ? t("appearance.modeSystem") : t("appearance.modeManual"), isSystem ? "blue" : "gray"),
+      ),
       el(
         "div",
         { class: "form-grid" },
-        el("label", { class: "field" }, el("span", {}, t("appearance.modeLabel")), modeSelect, el("span", { class: "tiny faint" }, t("appearance.modeHint"))),
-        !isSystem
-          ? el(
-              "label",
-              { class: "field" },
-              el("span", {}, t("appearance.currentThemeLabel")),
-              themeSelect,
-              el("span", { class: "tiny faint" }, t("appearance.currentThemeHint")),
-            )
-          : el(
-              "div",
-              { class: "form-row" },
-              el("label", { class: "field" }, el("span", {}, t("appearance.systemDarkTheme")), slotSelect("systemDarkTheme", appearance.systemDarkTheme)),
-              el("label", { class: "field" }, el("span", {}, t("appearance.systemLightTheme")), slotSelect("systemLightTheme", appearance.systemLightTheme)),
-            ),
+        el(
+          "div",
+          { class: "settings-grid" },
+          el(
+            "label",
+            { class: `field${isSystem ? " settings-span-2" : ""}` },
+            el("span", {}, t("appearance.modeLabel")),
+            modeSelect,
+          ),
+          ...(!isSystem
+            ? [
+                el(
+                  "label",
+                  { class: "field" },
+                  el("span", {}, t("appearance.currentThemeLabel")),
+                  themeSelect,
+                  el("span", { class: "tiny faint" }, t("appearance.currentThemeHint")),
+                ),
+              ]
+            : [
+                el(
+                  "label",
+                  { class: "field" },
+                  el("span", {}, t("appearance.systemDarkTheme")),
+                  slotSelect("systemDarkTheme", appearance.systemDarkTheme),
+                ),
+                el(
+                  "label",
+                  { class: "field" },
+                  el("span", {}, t("appearance.systemLightTheme")),
+                  slotSelect("systemLightTheme", appearance.systemLightTheme),
+                ),
+              ]),
+        ),
       ),
     );
 
     /* 主题库 */
     const libraryCard = el(
       "div",
-      { class: "card" },
-      el(
-        "div",
-        { class: "card-title" },
-        el("h2", {}, t("appearance.libraryTitle")),
+      { class: "card settings-card" },
+      cardHead(
+        t("appearance.libraryTitle"),
+        t("appearance.libraryHint"),
         el(
           "div",
           { class: "row wrap" },
           window.desktop?.pickFolder
-            ? el("button", { class: "btn sm ghost", onclick: importFolder }, t("appearance.importFolder"))
+            ? el("button", { class: "btn ghost", onclick: importFolder }, t("appearance.importFolder"))
             : null,
-          el("button", { class: "btn sm ghost", onclick: () => reloadThemes(true) }, t("appearance.reload")),
+          el("button", { class: "btn ghost", onclick: () => reloadThemes(true) }, t("appearance.reload")),
         ),
       ),
-      el("div", { class: "tiny faint", style: { marginBottom: "10px", lineHeight: "1.7" } }, t("appearance.libraryHint")),
       el("div", { class: "theme-grid" }, themes.map((theme) => themeCard(theme))),
     );
 
     /* 编写说明 */
     const tipsCard = el(
       "div",
-      { class: "card" },
-      el("div", { class: "card-title" }, el("h2", {}, t("appearance.tipsTitle"))),
+      { class: "card settings-card" },
+      cardHead(t("appearance.tipsTitle")),
       el(
         "div",
         { class: "tiny muted tips-list" },
@@ -355,7 +389,8 @@ export async function mount(view, ctx) {
       el(
         "div",
         { class: "settings-page" },
-        el("div", { class: "grid cols-2 settings-grid" }, languageCard, modeCard),
+        languageCard,
+        modeCard,
         libraryCard,
         tipsCard,
       ),

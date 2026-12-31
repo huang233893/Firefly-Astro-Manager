@@ -77,6 +77,31 @@ export function toast(message, type = "info", timeout = 3200) {
   }, timeout);
 }
 
+let stopModalViewportSync = null;
+
+/** 移动端浏览器工具栏与软键盘会改变 visualViewport，使弹窗始终贴合真实可视区域 */
+function startModalViewportSync() {
+  const vv = window.visualViewport;
+  if (!vv || stopModalViewportSync) return;
+  const root = document.documentElement;
+  const apply = () => {
+    root.style.setProperty("--modal-vv-height", `${Math.round(vv.height)}px`);
+    root.style.setProperty("--modal-vv-top", `${Math.round(vv.offsetTop)}px`);
+  };
+  apply();
+  vv.addEventListener("resize", apply);
+  vv.addEventListener("scroll", apply);
+  window.addEventListener("orientationchange", apply);
+  stopModalViewportSync = () => {
+    vv.removeEventListener("resize", apply);
+    vv.removeEventListener("scroll", apply);
+    window.removeEventListener("orientationchange", apply);
+    root.style.removeProperty("--modal-vv-height");
+    root.style.removeProperty("--modal-vv-top");
+    stopModalViewportSync = null;
+  };
+}
+
 export function modal({ title, content, actions = [], wide = false, onClose }) {
   const root = document.getElementById("modalRoot");
   const body = el("div", { class: "modal-body" }, content);
@@ -85,10 +110,11 @@ export function modal({ title, content, actions = [], wide = false, onClose }) {
     if (closed) return;
     closed = true;
     mask.remove();
-    // 最后一个弹窗关闭后恢复页面滚动
+    // 最后一个弹窗关闭后恢复页面滚动与视口监听
     if (!document.querySelector(".modal-mask")) {
       document.documentElement.classList.remove("modal-open");
       document.body.classList.remove("modal-open");
+      stopModalViewportSync?.();
     }
     onClose?.();
   };
@@ -136,6 +162,7 @@ export function modal({ title, content, actions = [], wide = false, onClose }) {
   // 弹窗打开时锁定背景滚动（移动端弹窗内容较长时避免底层页面跟着滑动）
   document.documentElement.classList.add("modal-open");
   document.body.classList.add("modal-open");
+  startModalViewportSync();
   return { close, body, dialog };
 }
 
