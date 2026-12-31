@@ -1,0 +1,22 @@
+# 依赖
+node_modules/
+
+# 打包产物（安装包/便携版通过 GitHub Releases 分发）
+release/
+
+# 本地运行数据（设置、历史版本、回收站、备份、会话密钥等）
+data/
+
+# 编辑器 / 工具临时目录
+.trae/
+.vscode/
+.idea/
+
+# 更新测试配置
+dev-app-update.yml
+
+# 日志与系统文件
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

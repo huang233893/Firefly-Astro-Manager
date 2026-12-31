@@ -1,0 +1,45 @@
+appId: com.supermini233.fireflyastromanager
+productName: Firefly Astro Manager
+copyright: Copyright © 2026 Supermini233
+directories:
+  output: release
+  buildResources: build
+# 不使用 asar：服务端 ESM 模块、静态资源与子进程调用在解包目录下最稳定
+asar: false
+files:
+  - electron/**/*
+  - server/**/*
+  - public/**/*
+  - package.json
+  - "!data/**"
+  - "!scripts/**"
+  - "!release/**"
+  - "!.trae/**"
+  - "!*.log"
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  artifactName: Firefly-Astro-Manager-${version}-setup.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Firefly Astro Manager
+  uninstallDisplayName: Firefly Astro Manager
+  deleteAppDataOnUninstall: false
+portable:
+  artifactName: Firefly-Astro-Manager-${version}-portable.${ext}
+# 更新源：GitHub Release（打包时自动生成 latest.yml 与 blockmap）
+publish:
+  provider: github
+  owner: huang233893
+  repo: Firefly-Astro-Manager
+  releaseType: release
