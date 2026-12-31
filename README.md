@@ -17,7 +17,7 @@
 
 ---
 
-**Firefly Astro Manager** 是一个 Windows 桌面软件，用来管理 [Firefly](https://github.com/CuteLeaf/Firefly) 主题的 Astro 博客。它直接读写博客的 `src/content`、`src/config` 等文件，并通过本地 `git` 命令完成发布；**所有数据与操作都留在本机，不依赖任何服务器**。
+**Firefly Astro Manager** 是一个 Windows 桌面软件，用来管理 Firefly 主题的 Astro 博客。它直接读写博客的 `src/content`、`src/config` 等文件，并通过本地 `git` 命令完成发布；**所有数据与操作都留在本机，不依赖任何服务器**。
 
 - 🖥️ **桌面形态**：Electron 内嵌本地 Express 服务（仅监听 `127.0.0.1` 随机空闲端口），窗口直接加载界面，无终端黑框、不弹浏览器
 - 🌐 **网页形态**：保留 `npm start`，浏览器访问 `http://127.0.0.1:4322/`，并支持手机 / 局域网远程访问
