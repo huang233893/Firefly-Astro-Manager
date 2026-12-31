@@ -45,6 +45,39 @@ export async function ensureDir(p) {
   await fs.mkdir(p, { recursive: true });
 }
 
+/** rename 的降级触发码：Windows 跨磁盘返回 EXDEV，另有文件被占用/权限等情形 */
+const MOVE_FALLBACK_CODES = new Set(["EXDEV", "EPERM", "EACCES", "ENOTSUP", "EBUSY", "EINVAL"]);
+
+/**
+ * 移动文件。fs.rename 在 Windows 上无法跨磁盘（D: → C: 会报 EXDEV），
+ * 因此失败时自动降级为「复制 + 删除源文件」，保证博客与数据目录不在同一磁盘时也能移动。
+ */
+export async function moveFile(src, dest) {
+  await ensureDir(path.dirname(dest));
+  try {
+    await fs.rename(src, dest);
+    return;
+  } catch (error) {
+    if (!MOVE_FALLBACK_CODES.has(error.code)) {
+      throw new HttpError(500, `移动文件失败：${error.message}`, error.message);
+    }
+  }
+  try {
+    await fs.copyFile(src, dest);
+    try {
+      // 复制会丢失时间信息，尽量沿用源文件的修改时间
+      const stat = await fs.stat(src);
+      await fs.utimes(dest, stat.atime, stat.mtime);
+    } catch {
+      /* 时间戳保留失败不影响移动结果 */
+    }
+    await fs.rm(src, { force: true });
+  } catch (error) {
+    await fs.rm(dest, { force: true }).catch(() => {});
+    throw new HttpError(500, `跨磁盘移动文件失败：${error.message}`, error.message);
+  }
+}
+
 export async function walk(dir, options = {}) {
   const { filter = () => true, depth = 20 } = options;
   const out = [];

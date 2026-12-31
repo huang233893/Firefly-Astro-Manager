@@ -217,46 +217,118 @@ export async function mount(view, ctx) {
   view.appendChild(el("div", { id: "backupBody" }, loadingState("读取备份…")));
 
   const trashBox = el("div", { class: "card", style: { marginTop: "14px" } });
-  trashBox.appendChild(el("div", { class: "card-title" }, el("h2", {}, "文章回收站")));
+  let trashItems = [];
+  const trashCount = el("span", { class: "tiny faint" });
+  const clearTrashButton = el(
+    "button",
+    {
+      class: "btn xs danger",
+      disabled: true,
+      onclick: async () => {
+        const count = trashItems.length;
+        const ok = await confirmDialog({
+          title: "清空回收站",
+          message: `将永久删除回收站中的 ${count} 篇文章，删除后无法恢复。确定继续？`,
+          confirmText: "清空回收站",
+          danger: true,
+        });
+        if (!ok) return;
+        clearTrashButton.disabled = true;
+        try {
+          const result = await api("/posts/trash/clear", { method: "POST", body: {} });
+          toast(`已清空回收站（${result.removed} 篇）`, "success");
+          await loadTrash();
+        } catch (error) {
+          toast(error.message, "error", 6000);
+          clearTrashButton.disabled = false;
+        }
+      },
+    },
+    "清空回收站",
+  );
+  trashBox.appendChild(
+    el(
+      "div",
+      { class: "card-title" },
+      el("h2", {}, "文章回收站"),
+      el("div", { class: "row", style: { gap: "8px" } }, trashCount, clearTrashButton),
+    ),
+  );
   const trashBody = el("div", {});
   trashBox.appendChild(trashBody);
   view.appendChild(trashBox);
 
   const loadTrash = async () => {
     const result = await api("/posts/trash");
+    trashItems = result.items || [];
     clear(trashBody);
-    if (!result.items.length) {
+    trashCount.textContent = trashItems.length ? `共 ${trashItems.length} 篇` : "";
+    clearTrashButton.disabled = trashItems.length === 0;
+    if (!trashItems.length) {
       trashBody.appendChild(emptyState("回收站是空的"));
       return;
     }
-    for (const item of result.items) {
+    for (const item of trashItems) {
+      const restoreButton = el(
+        "button",
+        {
+          class: "btn xs",
+          onclick: async () => {
+            try {
+              await api("/posts/trash/restore", {
+                method: "POST",
+                body: { relPath: item.relPath, target: item.target },
+              });
+              toast("已恢复到原路径", "success");
+              await loadTrash();
+              await ctx.refreshShell();
+            } catch (error) {
+              toast(error.message, "error", 6000);
+            }
+          },
+        },
+        "恢复",
+      );
+      const deleteButton = el(
+        "button",
+        {
+          class: "btn xs danger",
+          onclick: async () => {
+            const ok = await confirmDialog({
+              title: "永久删除",
+              message: `确定永久删除「${item.relPath}」？此操作无法恢复。`,
+              confirmText: "永久删除",
+              danger: true,
+            });
+            if (!ok) return;
+            deleteButton.disabled = true;
+            try {
+              await api("/posts/trash/delete", {
+                method: "POST",
+                body: { target: item.target },
+              });
+              toast("已永久删除", "success");
+              await loadTrash();
+            } catch (error) {
+              toast(error.message, "error", 6000);
+              deleteButton.disabled = false;
+            }
+          },
+        },
+        "删除",
+      );
       trashBody.appendChild(
         el(
           "div",
-          { class: "list-row" },
-          badge("已删除", "red"),
-          el("div", { class: "grow truncate mono tiny" }, item.relPath),
-          el("span", { class: "tiny faint" }, fmtDate(item.trashedAt)),
+          { class: "trash-row" },
           el(
-            "button",
-            {
-              class: "btn xs",
-              onclick: async () => {
-                try {
-                  await api("/posts/trash/restore", {
-                    method: "POST",
-                    body: { relPath: item.relPath, target: item.target },
-                  });
-                  toast("已恢复到原路径", "success");
-                  await loadTrash();
-                  await ctx.refreshShell();
-                } catch (error) {
-                  toast(error.message, "error", 6000);
-                }
-              },
-            },
-            "恢复",
+            "div",
+            { class: "trash-main" },
+            badge("已删除", "red"),
+            el("span", { class: "trash-path mono tiny" }, item.relPath),
           ),
+          el("span", { class: "trash-date tiny faint" }, fmtDate(item.trashedAt)),
+          el("div", { class: "trash-actions" }, restoreButton, deleteButton),
         ),
       );
     }

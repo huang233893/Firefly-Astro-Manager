@@ -355,7 +355,7 @@ function buildMenu() {
               title: "关于",
               message: `${APP_NAME} ${app.getVersion()}`,
               detail:
-                "Firefly 主题 Astro 博客的本地运维桌面工具。\n作者：Supermini233\n所有数据与操作都留在本机，不会上传任何服务器。",
+                "Firefly 主题 Astro 博客的本地运维桌面工具。\n作者：Supermini233\n",
             });
           },
         },

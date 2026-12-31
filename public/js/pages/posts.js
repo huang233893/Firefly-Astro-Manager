@@ -205,7 +205,7 @@ function renderList(view, ctx) {
                     onclick: async () => {
                       const ok = await confirmDialog({
                         title: "删除文章",
-                        message: `将把《${item.title}》移动到本软件的回收站（不是直接删掉，可在备份页恢复）。确定继续？`,
+                        message: `将把《${item.title}》移动到回收站，可在备份页恢复。确定继续？`,
                         confirmText: "移入回收站",
                         danger: true,
                       });

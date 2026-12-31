@@ -298,7 +298,7 @@ export function updateCard(ctx) {
     el(
       "button",
       {
-        class: `btn sm ${cls || ""}`,
+        class: `btn ${cls || ""}`,
         onclick: async (event) => {
           const button = event.currentTarget;
           button.disabled = true;
@@ -462,23 +462,27 @@ export function updateCard(ctx) {
   form.appendChild(
     el(
       "div",
-      { class: "row wrap" },
+      { class: "col", style: { gap: "6px" } },
       el(
-        "button",
-        {
-          class: "btn sm",
-          onclick: (event) =>
-            saveConfig(event.currentTarget, {
-              autoCheck: autoCheckInput.checked,
-              interval: intervalSelect.value,
-              channel: channelSelect.value,
-              owner: ownerInput.value,
-              repo: repoInput.value,
-              token: tokenInput.value,
-              proxy: proxyInput.value,
-            }),
-        },
-        "保存更新设置",
+        "div",
+        { class: "row wrap" },
+        el(
+          "button",
+          {
+            class: "btn",
+            onclick: (event) =>
+              saveConfig(event.currentTarget, {
+                autoCheck: autoCheckInput.checked,
+                interval: intervalSelect.value,
+                channel: channelSelect.value,
+                owner: ownerInput.value,
+                repo: repoInput.value,
+                token: tokenInput.value,
+                proxy: proxyInput.value,
+              }),
+          },
+          "保存更新设置",
+        ),
       ),
       el("span", { class: "tiny faint" }, "更新源默认指向 GitHub Release：huang233893/Firefly-Astro-Manager"),
     ),

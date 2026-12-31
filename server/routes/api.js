@@ -28,8 +28,10 @@ import {
 } from "../lib/auth.js";
 import { HttpError, exists, formatBytes, relativePosix } from "../lib/fsx.js";
 import {
+  clearTrash,
   createPost,
   deletePost,
+  deleteTrashItem,
   duplicatePost,
   getPostStats,
   listHistory,
@@ -492,6 +494,20 @@ router.post(
   "/posts/trash/restore",
   wrap(async (req, res) => {
     res.json(await restoreTrash(req.body || {}));
+  }),
+);
+
+router.post(
+  "/posts/trash/delete",
+  wrap(async (req, res) => {
+    res.json(await deleteTrashItem(req.body || {}));
+  }),
+);
+
+router.post(
+  "/posts/trash/clear",
+  wrap(async (req, res) => {
+    res.json(await clearTrash());
   }),
 );
 

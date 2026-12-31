@@ -19,6 +19,7 @@ import {
   HttpError,
   ensureDir,
   exists,
+  moveFile,
   relativePosix,
   resolveInside,
   timestamp,
@@ -434,8 +435,13 @@ export async function deletePost({ relPath: relPathInput, mode = "trash" }) {
   }
   const targetDir = path.join(TRASH_DIR, timestamp());
   const target = path.join(targetDir, shortPath);
-  await ensureDir(path.dirname(target));
-  await fsp.rename(abs, target);
+  try {
+    await moveFile(abs, target);
+  } catch (error) {
+    // 移动失败时清掉刚创建的空目录，避免回收站残留空壳
+    await fsp.rm(targetDir, { recursive: true, force: true }).catch(() => {});
+    throw error;
+  }
   const manifestFile = path.join(TRASH_DIR, "index.json");
   let manifest = [];
   if (await exists(manifestFile)) {
@@ -464,8 +470,7 @@ export async function renamePost({ relPath: relPathInput, newPath, keepSlug = fa
 
   const raw = await fsp.readFile(abs, "utf8");
   const parsed = parsePostText(raw);
-  await ensureDir(path.dirname(nextAbs));
-  await fsp.rename(abs, nextAbs);
+  await moveFile(abs, nextAbs);
 
   let result = { relPath, newRelPath: relativePosix(root, nextAbs) };
   if (!keepSlug) {
@@ -510,30 +515,103 @@ export async function duplicatePost({ relPath: relPathInput, newPath }) {
   return { relPath: relativePosix(root, nextAbs) };
 }
 
-export async function listTrash() {
-  const manifestFile = path.join(TRASH_DIR, "index.json");
-  if (!(await exists(manifestFile))) return [];
+async function countFiles(dir) {
+  let total = 0;
+  const entries = await fsp.readdir(dir, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (entry.isDirectory()) total += await countFiles(path.join(dir, entry.name));
+    else total += 1;
+  }
+  return total;
+}
+
+/** 清理回收站里没有任何文件的空目录（移动失败、手动删除记录后会留下空壳） */
+export async function cleanupTrashDirs() {
+  const entries = await fsp.readdir(TRASH_DIR, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const abs = path.join(TRASH_DIR, entry.name);
+    if ((await countFiles(abs)) > 0) continue;
+    await fsp.rm(abs, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+function trashManifestFile() {
+  return path.join(TRASH_DIR, "index.json");
+}
+
+async function readTrashManifest() {
+  const file = trashManifestFile();
+  if (!(await exists(file))) return [];
   try {
-    return JSON.parse(await fsp.readFile(manifestFile, "utf8"));
+    const list = JSON.parse(await fsp.readFile(file, "utf8"));
+    return Array.isArray(list) ? list : [];
   } catch {
     return [];
   }
 }
 
+async function writeTrashManifest(list) {
+  await fsp.writeFile(trashManifestFile(), JSON.stringify(list, null, 2), "utf8");
+}
+
+/** 校验回收站内的绝对路径，阻止目录穿越 */
+function resolveTrashPath(target) {
+  const raw = String(target || "").trim();
+  if (!raw) throw new HttpError(400, "缺少回收站条目路径");
+  const abs = path.resolve(raw);
+  const root = path.resolve(TRASH_DIR);
+  if (abs === root || !abs.startsWith(root + path.sep)) {
+    throw new HttpError(400, "非法的回收站路径");
+  }
+  return abs;
+}
+
+export async function listTrash() {
+  await cleanupTrashDirs();
+  return await readTrashManifest();
+}
+
+/** 永久删除回收站中的单个条目 */
+export async function deleteTrashItem({ target }) {
+  const abs = resolveTrashPath(target);
+  const manifest = await readTrashManifest();
+  const next = manifest.filter((item) => path.resolve(String(item.target || "")) !== abs);
+  const hadFile = await exists(abs);
+  if (!hadFile && next.length === manifest.length) {
+    throw new HttpError(404, "回收站条目不存在");
+  }
+  await fsp.rm(abs, { force: true });
+  await cleanupTrashDirs();
+  await writeTrashManifest(next);
+  return { target: abs, removed: manifest.length - next.length };
+}
+
+/** 清空回收站：只清 data/trash，不影响博客目录 */
+export async function clearTrash() {
+  const manifest = await readTrashManifest();
+  const entries = await fsp.readdir(TRASH_DIR, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (entry.name === "index.json") continue;
+    await fsp.rm(path.join(TRASH_DIR, entry.name), { recursive: true, force: true }).catch(() => {});
+  }
+  await writeTrashManifest([]);
+  return { removed: manifest.length };
+}
+
 export async function restoreTrash({ target, relPath: relPathInput }) {
   const root = getBlogRoot();
-  if (!target || !(await exists(target))) throw new HttpError(404, "回收站中的文件已不存在");
+  const absTarget = resolveTrashPath(target);
+  if (!(await exists(absTarget))) throw new HttpError(404, "回收站中的文件已不存在");
   const relPath = sanitizeRelative(relPathInput);
   const absInside = resolveInside(root, relPath);
   await ensureDir(path.dirname(absInside));
   if (await exists(absInside)) throw new HttpError(400, "博客中已存在同名文件");
-  await fsp.copyFile(target, absInside);
-  await fsp.rm(target, { force: true });
-  const manifestFile = path.join(TRASH_DIR, "index.json");
-  if (await exists(manifestFile)) {
-    const manifest = (await listTrash()).filter((item) => item.target !== target);
-    await fsp.writeFile(manifestFile, JSON.stringify(manifest, null, 2), "utf8");
-  }
+  await fsp.copyFile(absTarget, absInside);
+  await fsp.rm(absTarget, { force: true });
+  const manifest = await readTrashManifest();
+  const next = manifest.filter((item) => path.resolve(String(item.target || "")) !== absTarget);
+  if (next.length !== manifest.length) await writeTrashManifest(next);
   return { relPath };
 }
 

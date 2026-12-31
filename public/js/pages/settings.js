@@ -191,9 +191,9 @@ export async function mount(view, ctx) {
             net.urls.map((url, index) =>
               el(
                 "div",
-                { class: "row", style: { marginTop: "6px" } },
+                { class: "web-url-row" },
                 index === 0 ? badge("主地址", "green") : badge("备用", "gray"),
-                el("span", { class: "mono tiny", style: { flex: "1", wordBreak: "break-all" } }, url),
+                el("span", { class: "mono tiny", style: { wordBreak: "break-all" } }, url),
                 el("button", { class: "btn xs ghost", onclick: () => copyText(url) }, "复制"),
               ),
             ),
@@ -367,7 +367,7 @@ export async function mount(view, ctx) {
 
   const webCard = el(
     "div",
-    { class: "card", style: { marginTop: "14px" } },
+    { class: "card" },
     el(
       "div",
       { class: "card-title" },
@@ -376,200 +376,234 @@ export async function mount(view, ctx) {
     ),
     el(
       "div",
-      { class: "form-grid" },
+      { class: "web-grid" },
       el(
         "div",
-        { class: "row wrap" },
-        el("label", { class: "chk-row" }, webEnabledInput, "启用远程访问（监听 0.0.0.0）"),
-        field("访问端口", webPortInput, { hint: "默认 4322，修改后需重启生效" }),
-      ),
-      el(
-        "div",
-        { class: "row wrap" },
-        el("label", { class: "chk-row" }, webReadOnlyInput, "只读模式（远程只能查看，不能修改/推送）"),
-        el("label", { class: "chk-row" }, webAuthLocalInput, "本机访问也需要登录"),
-      ),
-      el(
-        "div",
-        { class: "row wrap" },
-        field("无操作自动退出", webIdleInput, {
-          hint: "离开网页超过该时长后需要重新输入密码；仅对需要登录的访问生效",
-        }),
-        idleCustomField,
-      ),
-      el(
-        "div",
-        { class: "row wrap" },
-        el("button", { class: "btn primary", onclick: (event) => save(event.currentTarget) }, "保存远程访问设置"),
-        restartButton,
-        el("button", { class: "btn ghost", onclick: () => loadNetwork() }, "刷新地址"),
-      ),
-      el(
-        "div",
-        { class: "tiny faint" },
-        isDesktop
-          ? "提示：修改端口或开关后需要重启应用生效，可点击「保存并重启应用」。"
-          : "提示：修改端口或开关后需要重启服务（Ctrl+C 后重新 npm start）生效。",
-      ),
-      el("div", { class: "divider" }),
-      el(
-        "div",
-        { class: "card-title", style: { marginBottom: "6px" } },
-        el("h2", {}, "访问密码"),
+        { class: "form-grid" },
         el(
-          "span",
+          "div",
+          { class: "card-title", style: { marginBottom: "0" } },
+          el("h2", {}, "访问设置"),
+          el("span", { class: "tiny faint" }, web.enabled ? "已开启远程访问" : "未开启（仅本机访问）"),
+        ),
+        el("label", { class: "chk-row" }, webEnabledInput, "启用远程访问（监听 0.0.0.0）"),
+        el(
+          "div",
+          { class: "form-row" },
+          field("访问端口", webPortInput, { hint: "默认 4322，修改后需重启生效" }),
+          field("无操作自动退出", webIdleInput, {
+            hint: "离开网页超过该时长后需要重新输入密码；仅对需要登录的访问生效",
+          }),
+        ),
+        idleCustomField,
+        el(
+          "div",
+          { class: "chk-stack" },
+          el("label", { class: "chk-row" }, webReadOnlyInput, "只读模式（远程只能查看，不能修改/推送）"),
+          el("label", { class: "chk-row" }, webAuthLocalInput, "本机访问也需要登录"),
+        ),
+        el(
+          "div",
+          { class: "row wrap" },
+          el("button", { class: "btn primary", onclick: (event) => save(event.currentTarget) }, "保存远程访问设置"),
+          restartButton,
+          el("button", { class: "btn ghost", onclick: () => loadNetwork() }, "刷新地址"),
+        ),
+        el(
+          "div",
           { class: "tiny faint" },
-          web.hasPassword ? "已设置访问密码" : "尚未设置（开启远程访问前必须设置）",
+          isDesktop
+            ? "提示：修改端口或开关后需要重启应用生效，可点击「保存并重启应用」。"
+            : "提示：修改端口或开关后需要重启服务（Ctrl+C 后重新 npm start）生效。",
         ),
       ),
       el(
         "div",
-        { class: "form-row" },
-        field("当前密码", currentPasswordInput),
-        field("新密码", newPasswordInput, { hint: "至少 8 位" }),
+        { class: "form-grid web-col-pass" },
+        el(
+          "div",
+          { class: "card-title", style: { marginBottom: "0" } },
+          el("h2", {}, "访问密码"),
+          el(
+            "span",
+            { class: "tiny faint" },
+            web.hasPassword ? "已设置访问密码" : "尚未设置（开启远程访问前必须设置）",
+          ),
+        ),
+        el(
+          "div",
+          { class: "form-row" },
+          field("当前密码", currentPasswordInput),
+          field("新密码", newPasswordInput, { hint: "至少 8 位" }),
+        ),
+        field("确认新密码", confirmPasswordInput),
+        el(
+          "div",
+          { class: "row wrap" },
+          el("button", { class: "btn", onclick: (event) => savePassword(event.currentTarget) }, "保存密码"),
+          web.hasPassword
+            ? el("button", { class: "btn ghost danger", onclick: (event) => logoutAll(event.currentTarget) }, "退出所有设备")
+            : null,
+          !window.desktop?.isDesktop
+            ? el("button", { class: "btn ghost", onclick: logoutSelf }, "退出登录")
+            : null,
+        ),
       ),
-      field("确认新密码", confirmPasswordInput),
+    ),
+    el("div", { class: "divider" }),
+    el(
+      "div",
+      { class: "card-title", style: { marginBottom: "8px" } },
+      el("h2", {}, "访问地址与二维码"),
+    ),
+    netBox,
+  );
+
+  const blogCard = el(
+    "div",
+    { class: "card" },
+    el("div", { class: "card-title" }, el("h2", {}, "博客与运行")),
+    el(
+      "div",
+      { class: "form-grid" },
+      field(
+        "博客根目录",
+        el("div", { class: "row" }, blogRootInput, el("button", { class: "btn ghost", onclick: browse }, "浏览…")),
+        { hint: "包含 astro.config.mjs 与 src/content 的目录，例如 D:\\Astroblogtest" },
+      ),
+      el(
+        "div",
+        { class: "form-row" },
+        field("预览端口", portInput, { hint: "astro dev 使用的端口，下次启动本地运行时生效" }),
+        field("时区偏移", tzInput, { hint: "写入 frontmatter 的时间时使用" }),
+      ),
+      el(
+        "div",
+        { class: "form-row" },
+        field("编辑器字号", fontSizeInput),
+        field("历史版本上限", historyInput, { hint: "每篇文章保留的自动备份份数" }),
+      ),
+      el("label", { class: "chk-row" }, autoBackupInput, "保存文章前自动生成历史版本"),
       el(
         "div",
         { class: "row wrap" },
-        el("button", { class: "btn", onclick: (event) => savePassword(event.currentTarget) }, "保存密码"),
-        web.hasPassword
-          ? el("button", { class: "btn ghost danger", onclick: (event) => logoutAll(event.currentTarget) }, "退出所有设备")
-          : null,
-        !window.desktop?.isDesktop
-          ? el("button", { class: "btn ghost", onclick: logoutSelf }, "退出登录")
-          : null,
+        el("button", { class: "btn primary", onclick: (event) => save(event.currentTarget) }, "保存设置"),
+        el("button", { class: "btn", onclick: (event) => rescan(event.currentTarget) }, "重新扫描博客"),
+        el(
+          "button",
+          {
+            class: "btn ghost",
+            onclick: async () => {
+              await api("/open-folder", { method: "POST", body: {} });
+            },
+          },
+          "打开博客目录",
+        ),
       ),
-      el("div", { class: "divider" }),
-      el("h2", { style: { fontSize: "13px", margin: "0 0 8px" } }, "访问地址与二维码"),
-      netBox,
+      el(
+        "div",
+        { class: "tiny faint" },
+        "提示：修改预览端口后，下次点击「启动」时会使用新端口；面板自身端口由桌面应用自动分配。",
+      ),
+    ),
+  );
+
+  const gitCard = el(
+    "div",
+    { class: "card" },
+    el("div", { class: "card-title" }, el("h2", {}, "Git 默认值")),
+    el(
+      "div",
+      { class: "form-grid" },
+      el(
+        "div",
+        { class: "form-row" },
+        field("远端名称", remoteInput),
+        field("默认分支", branchInput),
+      ),
+      field("提交信息模板", templateInput, { hint: "占位符 {summary} 会替换为改动摘要" }),
+      el(
+        "div",
+        { class: "row wrap" },
+        el("button", { class: "btn", onclick: (event) => save(event.currentTarget) }, "保存 Git 设置"),
+      ),
+    ),
+  );
+
+  const recentCard = el(
+    "div",
+    { class: "card" },
+    el("div", { class: "card-title" }, el("h2", {}, "最近使用的博客")),
+    settings.recentBlogs?.length
+      ? el(
+          "div",
+          { class: "col", style: { gap: "6px" } },
+          settings.recentBlogs.map((dir) =>
+            el(
+              "div",
+              { class: "row" },
+              el("span", { class: "mono tiny", style: { flex: "1", wordBreak: "break-all" } }, dir),
+              dir === settings.blogRoot ? el("span", { class: "badge blue" }, "当前") : null,
+            ),
+          ),
+        )
+      : el("div", { class: "tiny faint" }, "暂无历史记录"),
+  );
+
+  const aboutCard = el(
+    "div",
+    { class: "card" },
+    el("div", { class: "card-title" }, el("h2", {}, "关于")),
+    el(
+      "div",
+      { class: "small muted", style: { lineHeight: "1.8" } },
+      isDesktop
+        ? `Firefly Astro Manager （作者：Supermini233） 一款便捷的运维工具，帮助你管理 Firefly 主题 Astro 博客。`
+        : "Firefly Astro Manager （作者：Supermini233） 一款便捷的运维工具，帮助你管理 Firefly 主题 Astro 博客。",
+    ),
+  );
+
+  const pathEntries = Object.entries(settings.blogPaths || {});
+  const pathMid = Math.ceil(pathEntries.length / 2);
+  const renderPathList = (entries) =>
+    el(
+      "dl",
+      { class: "kv" },
+      entries.map(([key, value]) => [
+        el("dt", {}, key),
+        el("dd", { class: "mono tiny" }, value),
+      ]),
+    );
+  const pathsCard = el(
+    "div",
+    { class: "card" },
+    el("div", { class: "card-title" }, el("h2", {}, "识别到的路径")),
+    el(
+      "div",
+      { class: "kv-columns" },
+      renderPathList(pathEntries.slice(0, pathMid)),
+      renderPathList(pathEntries.slice(pathMid)),
     ),
   );
 
   body.appendChild(
     el(
       "div",
-      {},
+      { class: "settings-page" },
       el(
         "div",
-        { class: "grid cols-2" },
-        el(
-          "div",
-          { class: "card" },
-          el("div", { class: "card-title" }, el("h2", {}, "博客与运行")),
-          el(
-            "div",
-            { class: "form-grid" },
-            field(
-              "博客根目录",
-              el("div", { class: "row" }, blogRootInput, el("button", { class: "btn ghost", onclick: browse }, "浏览…")),
-              { hint: "包含 astro.config.mjs 与 src/content 的目录，例如 D:\\Astroblogtest" },
-            ),
-            el(
-              "div",
-              { class: "form-row" },
-              field("预览端口", portInput, { hint: "astro dev 使用的端口，下次启动本地运行时生效" }),
-              field("时区偏移", tzInput, { hint: "写入 frontmatter 的时间时使用" }),
-            ),
-            el(
-              "div",
-              { class: "form-row" },
-              field("编辑器字号", fontSizeInput),
-              field("历史版本上限", historyInput, { hint: "每篇文章保留的自动备份份数" }),
-            ),
-            el("label", { class: "chk-row" }, autoBackupInput, "保存文章前自动生成历史版本"),
-            el(
-              "div",
-              { class: "row wrap" },
-              el("button", { class: "btn primary", onclick: (event) => save(event.currentTarget) }, "保存设置"),
-              el("button", { class: "btn", onclick: (event) => rescan(event.currentTarget) }, "重新扫描博客"),
-              el(
-                "button",
-                {
-                  class: "btn ghost",
-                  onclick: async () => {
-                    await api("/open-folder", { method: "POST", body: {} });
-                  },
-                },
-                "打开博客目录",
-              ),
-            ),
-            el(
-              "div",
-              { class: "tiny faint" },
-              "提示：修改预览端口后，下次点击「启动」时会使用新端口；面板自身端口由桌面应用自动分配。",
-            ),
-          ),
-        ),
-        el(
-          "div",
-          { class: "col" },
-          el(
-            "div",
-            { class: "card" },
-            el("div", { class: "card-title" }, el("h2", {}, "Git 默认值")),
-            el(
-              "div",
-              { class: "form-grid" },
-              el(
-                "div",
-                { class: "form-row" },
-                field("远端名称", remoteInput),
-                field("默认分支", branchInput),
-              ),
-              field("提交信息模板", templateInput, { hint: "占位符 {summary} 会替换为改动摘要" }),
-              el("button", { class: "btn", onclick: (event) => save(event.currentTarget) }, "保存 Git 设置"),
-            ),
-          ),
-          el(
-            "div",
-            { class: "card" },
-            el("div", { class: "card-title" }, el("h2", {}, "最近使用的博客")),
-            settings.recentBlogs?.length
-              ? el(
-                  "div",
-                  { class: "col", style: { gap: "6px" } },
-                  settings.recentBlogs.map((dir) =>
-                    el(
-                      "div",
-                      { class: "row" },
-                      el("span", { class: "mono tiny", style: { flex: "1", wordBreak: "break-all" } }, dir),
-                      dir === settings.blogRoot ? el("span", { class: "badge blue" }, "当前") : null,
-                    ),
-                  ),
-                )
-              : el("div", { class: "tiny faint" }, "暂无历史记录"),
-          ),
-          el(
-            "div",
-            { class: "card" },
-            el("div", { class: "card-title" }, el("h2", {}, "识别到的路径")),
-            el(
-              "dl",
-              { class: "kv" },
-              Object.entries(settings.blogPaths || {}).map(([key, value]) => [
-                el("dt", {}, key),
-                el("dd", { class: "mono tiny" }, value),
-              ]),
-            ),
-          ),
-          desktopCard,
-          isDesktop ? updateCard(ctx) : webUpdateCard(),
-          el(
-            "div",
-            { class: "card" },
-            el("div", { class: "card-title" }, el("h2", {}, "关于")),
-            el(
-              "div",
-              { class: "small muted", style: { lineHeight: "1.8" } },
-              isDesktop
-                ? `Firefly Astro Manager 桌面版（作者：Supermini233）：内嵌本地服务，可直接在电脑上操作；开启 Web 远程访问后，手机或局域网内其他设备也能通过浏览器管理博客。所有数据都保存在本机。`
-                : "Firefly Astro Manager 网页版（作者：Supermini233）：直接读写博客的 src/content 与 src/config，并通过 git 命令完成发布。所有数据都保存在本地，不上传任何服务器。",
-            ),
-          ),
-        ),
+        { class: "grid cols-2 settings-grid" },
+        blogCard,
+        el("div", { class: "col settings-col" }, gitCard, recentCard),
+      ),
+      el(
+        "div",
+        { class: "grid cols-2 settings-grid" },
+        el("div", { class: "col settings-col" }, desktopCard, aboutCard),
+        el("div", { class: "col settings-col" }, isDesktop ? updateCard(ctx) : webUpdateCard()),
       ),
       webCard,
+      pathsCard,
     ),
   );
   loadNetwork();
