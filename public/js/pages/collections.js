@@ -56,6 +56,16 @@ function toLocalInput(value) {
   )}:${pad(date.getSeconds())}`;
 }
 
+function toTimeInput(value) {
+  if (typeof value !== "string") return "";
+  const match = value.trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (!match) return "";
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return "";
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
 async function load(ctx, view) {
   const body = document.getElementById("colBody");
   body.replaceChildren(loadingState(t("collections.loading")));
@@ -156,7 +166,7 @@ function buildFields(name, data) {
   } else if (name === "changelog") {
     controls.version = el("input", { type: "text", value: data?.version || "" });
     controls.date = el("input", { type: "datetime-local", value: toLocalInput(data?.date) });
-    controls.time = el("input", { type: "text", value: data?.time || "", placeholder: t("collections.timePlaceholder") });
+    controls.time = el("input", { type: "time", value: toTimeInput(data?.time), step: 60 });
     controls.type = el(
       "select",
       {},
@@ -173,6 +183,16 @@ function openEditor(ctx, view, item) {
   const isNew = !item;
   const data = item?.data || {};
   const controls = buildFields(state.active, data);
+  const legacyTimeField =
+    state.active === "changelog" &&
+    data.time !== undefined &&
+    data.time !== null &&
+    data.time !== "" &&
+    !toTimeInput(data.time);
+  let timeTouched = false;
+  controls.time?.addEventListener("input", () => {
+    timeTouched = true;
+  });
   const contentArea = el("textarea", {
     rows: 14,
     class: "mono",
@@ -213,7 +233,11 @@ function openEditor(ctx, view, item) {
         "div",
         { class: "form-row" },
         field(t("collections.fieldType"), controls.type, { required: true }),
-        field(t("collections.fieldTime"), controls.time),
+        field(
+          t("collections.fieldTime"),
+          controls.time,
+          legacyTimeField ? { hint: t("collections.legacyTimeHint", { value: String(data.time) }) } : undefined,
+        ),
       ),
     );
     rows.push(field(t("collections.fieldDescription"), controls.description, { required: true }));
@@ -234,6 +258,11 @@ function openEditor(ctx, view, item) {
         onClick: async () => {
           const payload = {};
           for (const [key, control] of Object.entries(controls)) {
+            if (state.active === "changelog" && key === "time" && !control.value && legacyTimeField && !timeTouched) {
+              // 旧数据不是 HH:MM 格式（如被解析为 750），未重新选择时间前保留原值
+              payload.time = data.time;
+              continue;
+            }
             payload[key] = control.type === "checkbox" ? control.checked : control.value;
           }
           if (state.active === "spec") {

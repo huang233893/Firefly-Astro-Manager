@@ -362,7 +362,7 @@ data/themes/                     # 用户自定义主题
 
 ```text
 public/locales/
-├─ zh-CN.json     # 基准语言，1210 个 key
+├─ zh-CN.json     # 基准语言，1211 个 key
 ├─ zh-TW.json     # 与基准 key / 占位符完全对齐
 └─ en-US.json     # 与基准 key / 占位符完全对齐
 ```
@@ -375,13 +375,13 @@ public/locales/
 - 缺失回退链：当前语言 → `zh-CN` → 返回 key 字符串本身。
 - 中文基准语言中占位符 `{}` 与英文单复数键需保持成对出现。
 
-**当前命名空间分布（每份 1210 个 key）**
+**当前命名空间分布（每份 1211 个 key）**
 
 | 命名空间 | 数量 | 主要内容 |
 |---|---|---|
 | `appearance` | 49 | 外观页：语言、主题库、复制/导入/删除、热重载 |
 | `backups` | 54 | 备份恢复页 |
-| `collections` | 38 | 说说 / 日志 / 固定页面 |
+| `collections` | 39 | 说说 / 日志 / 固定页面 |
 | `common` | 9 | 通用操作文案（保存/取消等，前端与服务端共用部分） |
 | `configs` | 50 | 配置中心页面与模块/字段元数据 |
 | `dashboard` | 60 | 仪表盘 |
@@ -401,7 +401,7 @@ public/locales/
 | `shell` | 22 | 外壳：品牌、顶栏、侧边栏底部、主题/语言切换通用文案 |
 | `update` | 81 | 更新弹窗、状态、便携版、高级设置、错误提示 |
 | `validate` | 23 | 内容体检问题文案 |
-| **合计** | **1210** | 三份语言包 key 数量与占位符保持一致 |
+| **合计** | **1211** | 三份语言包 key 数量与占位符保持一致 |
 
 ## 8. 前端 i18n 运行时（`public/js/i18n.js`）
 
@@ -491,7 +491,7 @@ node --check public/js/app.js
 node -e "for (const l of ['zh-CN','zh-TW','en-US']) { const d=JSON.parse(require('fs').readFileSync('public/locales/'+l+'.json','utf8')); console.log(l, Object.keys(d).length); }"
 ```
 
-确认三份语言包 key 数量一致（当前为 1210），并可用 `scripts/selftest.mjs` 的语言包对齐用例做回归。
+确认三份语言包 key 数量一致（当前为 1211），并可用 `scripts/selftest.mjs` 的语言包对齐用例做回归。
 
 ---
 

@@ -140,6 +140,7 @@
   "collections.save": "儲存",
   "collections.saved": "已儲存",
   "collections.timePlaceholder": "選填，例如 12:30",
+  "collections.legacyTimeHint": "原值 {value} 不是 HH:MM 格式，重新選擇時間後將取代",
   "common.cancel": "取消",
   "common.chipsPlaceholder": "輸入後按 Enter 新增",
   "common.close": "關閉",

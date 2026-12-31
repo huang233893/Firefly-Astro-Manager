@@ -140,6 +140,7 @@
   "collections.save": "Save",
   "collections.saved": "Saved",
   "collections.timePlaceholder": "Optional, e.g. 12:30",
+  "collections.legacyTimeHint": "Previous value {value} is not HH:MM; choosing a time will replace it",
   "common.cancel": "Cancel",
   "common.chipsPlaceholder": "Type and press Enter to add",
   "common.close": "Close",

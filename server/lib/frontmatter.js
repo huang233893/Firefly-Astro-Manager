@@ -28,6 +28,8 @@ export const CORE_FIELD_ORDER = [
 const ALWAYS_WRITE = ["title", "published", "description", "image", "tags", "category", "slug"];
 
 const NUMERIC_LIKE = /^[+-]?(\d+(\.\d+)?|\.\d+)$/;
+// gray-matter 内置 js-yaml 3（YAML 1.1）会把未加引号的 12:30 解析为六十进制数字 750
+const SEXAGESIMAL_LIKE = /^[+-]?\d[\d_]*(?::[0-5]?\d[\d_]*)+(?:\.\d[\d_]*)?$/;
 
 function needsQuote(value) {
   if (value === "") return true;
@@ -37,6 +39,7 @@ function needsQuote(value) {
   if (/^[-?:,[\]{}#&*!|>'"%@`]/.test(value)) return true;
   if (/: |:$| #/.test(value)) return true;
   if (NUMERIC_LIKE.test(value)) return true;
+  if (SEXAGESIMAL_LIKE.test(value)) return true;
   return false;
 }
 

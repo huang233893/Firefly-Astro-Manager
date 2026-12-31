@@ -183,7 +183,7 @@ Electron 主进程还会在 `app.getPath("userData")` 下保存与面板数据�
 
 ### 4.2 序列化与日期
 
-- 标量序列化：`null`/`undefined` → `''`；`Date` → `formatDateTime(value, timezoneOffset)`；布尔 → `true`/`false`；有限数字 → 字符串；字符串若已是日期形态（`YYYY-MM-DD(...)`）直接原样输出；含 `\n`/`\r` 的字符串改用 `JSON.stringify` 双引号转义（避免单引号 YAML 折叠换行）；其余按 `needsQuote()` 判断，必要时用单引号并把 `'` 转义为 `''`（空串、首尾空白、含制表符、`true/false/null/yes/no/on/off/~`、以 YAML 特殊符号开头、含 `: ` / `:#` / 尾部 `:`、纯数字形态均会加引号）。
+- 标量序列化：`null`/`undefined` → `''`；`Date` → `formatDateTime(value, timezoneOffset)`；布尔 → `true`/`false`；有限数字 → 字符串；字符串若已是日期形态（`YYYY-MM-DD(...)`）直接原样输出；含 `\n`/`\r` 的字符串改用 `JSON.stringify` 双引号转义（避免单引号 YAML 折叠换行）；其余按 `needsQuote()` 判断，必要时用单引号并把 `'` 转义为 `''`（空串、首尾空白、含制表符、`true/false/null/yes/no/on/off/~`、以 YAML 特殊符号开头、含 `: ` / `:#` / 尾部 `:`、纯数字形态，以及 `12:30` / `1:02` / `12:30:00` / `12:00.5` 等 YAML 1.1 六十进制数字形态均会加引号——`gray-matter` 内置 js-yaml 3 会把未加引号的 `12:30` 解析为数字 `750`）。
 - 数组输出为行内形式 `[a, b]`，元素递归使用同一规则。
 - `formatDateTime(date, offset = "+08:00")` 先按偏移平移，再输出 `YYYY-MM-DDTHH:mm:ss+08:00` 形式；偏移符号与 `HH:mm` 从字符串解析。无效日期返回空串。
 - `fromDateTimeInput(input, offset)` 供前端 `datetime-local` 使用：已带时区的 ISO 字符串原样返回；纯日期补 `T00:00:00<offset>`；`YYYY-MM-DDTHH:mm` 补秒与偏移；`YYYY-MM-DDTHH:mm:ss` 截到秒后补偏移。
