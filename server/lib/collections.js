@@ -1,7 +1,7 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { blogPaths, getBlogRoot, getSettings } from "../settings.js";
-import { fromDateTimeInput, parsePostText, stringifyPost } from "./frontmatter.js";
+import { fromDateTimeInput, parsePostText, stringifyPost, toPlainDateTime } from "./frontmatter.js";
 import {
   HttpError,
   ensureDir,
@@ -60,6 +60,29 @@ function collectionDir(name) {
   return paths[getCollection(name).dirKey];
 }
 
+function readRawNaiveDateTime(raw, key) {
+  const frontmatter = String(raw).match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  if (!frontmatter) return null;
+  const line = frontmatter[1]
+    .split(/\r?\n/)
+    .find((item) => new RegExp(`^${key}\\s*:`).test(item));
+  if (!line) return null;
+  const value = line.replace(new RegExp(`^${key}\\s*:\\s*`), "").replace(/\s+#.*$/, "").trim();
+  if (/^['"]/.test(value)) return null;
+  if (!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?$/.test(value)) return null;
+  return value.replace("T", " ");
+}
+
+function parseCollectionText(name, raw) {
+  const parsed = parsePostText(raw);
+  // gray-matter 会把不带时区的 `2026-08-18 00:22:15` 当作 UTC Date，回读时保留原始本地时间
+  if (name === "dynamic") {
+    const plainPublished = readRawNaiveDateTime(raw, "published");
+    if (plainPublished) parsed.data.published = plainPublished;
+  }
+  return parsed;
+}
+
 export async function listCollection(name) {
   const config = getCollection(name);
   const root = getBlogRoot();
@@ -74,7 +97,7 @@ export async function listCollection(name) {
     let content = "";
     let broken = null;
     try {
-      const parsed = parsePostText(raw);
+      const parsed = parseCollectionText(name, raw);
       data = parsed.data;
       content = parsed.content;
     } catch (error) {
@@ -110,7 +133,7 @@ export async function readCollectionItem(name, relPathInput) {
   const abs = resolveInside(root, relPath);
   if (!(await exists(abs))) throw new HttpError(404, t("server.collections.contentNotFound"));
   const raw = await fsp.readFile(abs, "utf8");
-  const parsed = parsePostText(raw);
+  const parsed = parseCollectionText(name, raw);
   return {
     relPath,
     shortPath: relPath.replace(new RegExp(`^src/content/${config.dirKey}/`), ""),
@@ -128,6 +151,14 @@ function normalizeData(name, input, existing = {}) {
   const merged = { ...existing };
   for (const [key, value] of Object.entries(input || {})) {
     if (value === undefined) continue;
+    if (name === "dynamic" && key === "published") {
+      if (!value) {
+        delete merged[key];
+        continue;
+      }
+      merged[key] = toPlainDateTime(value, offset);
+      continue;
+    }
     if (["published", "date"].includes(key)) {
       if (!value) {
         delete merged[key];
@@ -188,7 +219,7 @@ export async function updateCollectionItem(name, payload) {
   const relPath = sanitizeRelative(payload.relPath);
   const abs = resolveInside(root, relPath);
   if (!(await exists(abs))) throw new HttpError(404, t("server.collections.contentNotFound"));
-  const parsed = parsePostText(await fsp.readFile(abs, "utf8"));
+  const parsed = parseCollectionText(name, await fsp.readFile(abs, "utf8"));
   const data = normalizeData(name, payload.data || {}, parsed.data);
   const text = stringifyPost(data, payload.content === undefined ? parsed.content : payload.content, {
     timezoneOffset: getSettings().timezoneOffset,

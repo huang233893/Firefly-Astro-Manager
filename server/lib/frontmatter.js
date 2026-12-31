@@ -99,6 +99,28 @@ export function fromDateTimeInput(input, offset = "+08:00") {
   return value;
 }
 
+/** 把日期输入转成不带时区的本地时间 `YYYY-MM-DD HH:mm:ss`（dynamic 的 published 使用该写法） */
+export function toPlainDateTime(input, offset = "+08:00") {
+  if (!input) return "";
+  if (input instanceof Date) {
+    if (Number.isNaN(input.getTime())) return "";
+    return formatDateTime(input, offset).slice(0, 19).replace("T", " ");
+  }
+  const value = String(input).trim();
+  if (!value) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return `${value} 00:00:00`;
+  const naive = value.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?$/);
+  if (naive) {
+    const [, day, hh, mm, ss] = naive;
+    return `${day} ${hh}:${mm}:${ss ?? "00"}`;
+  }
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/.test(value)) {
+    const date = new Date(value.replace(" ", "T"));
+    if (!Number.isNaN(date.getTime())) return formatDateTime(date, offset).slice(0, 19).replace("T", " ");
+  }
+  return value;
+}
+
 /** 把任意日期值转成 <input type="datetime-local"> 可用的值 */
 export function toDateTimeInput(value) {
   if (!value) return "";

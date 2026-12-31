@@ -291,7 +291,7 @@ data: {"type":"log","time":"2026-12-31T08:00:00.000Z","stream":"system","line":"
 校验规则（`POST` / `PUT` 共用）：
 
 - 未知集合名 400。
-- `published` / `date` 为空时删除对应字段，否则按 `timezoneOffset` 转为日期。
+- `published` / `date` 为空时删除对应字段；`dynamic` 的 `published` 按 `timezoneOffset` 转为不带时区的 `YYYY-MM-DD HH:mm:ss`，其他 `published` / `date` 按 `timezoneOffset` 转为带时区日期。
 - 必填字段：`dynamic` → `published`；`changelog` → `version`、`date`、`type`、`description`；`spec` → 无。缺失时 400（「字段 X 为必填项」）。
 - `changelog` 的 `type` 仅允许 `feature` / `improvement` / `fix` / `removal`，否则 400。
 

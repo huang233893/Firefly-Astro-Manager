@@ -187,6 +187,7 @@ Electron 主进程还会在 `app.getPath("userData")` 下保存与面板数据�
 - 数组输出为行内形式 `[a, b]`，元素递归使用同一规则。
 - `formatDateTime(date, offset = "+08:00")` 先按偏移平移，再输出 `YYYY-MM-DDTHH:mm:ss+08:00` 形式；偏移符号与 `HH:mm` 从字符串解析。无效日期返回空串。
 - `fromDateTimeInput(input, offset)` 供前端 `datetime-local` 使用：已带时区的 ISO 字符串原样返回；纯日期补 `T00:00:00<offset>`；`YYYY-MM-DDTHH:mm` 补秒与偏移；`YYYY-MM-DDTHH:mm:ss` 截到秒后补偏移。
+- `toPlainDateTime(input, offset)` 把输入转成不带时区的本地时间 `YYYY-MM-DD HH:mm:ss`（`dynamic` 的 `published` 使用该写法，输出为不带引号的 `published: 2026-08-18 00:22:15`）；带时区的 ISO 会按 `offset` 换算为对应墙上时间。
 - `toDateTimeInput(value)` 转回本地 `YYYY-MM-DDTHH:mm:ss`。
 - `updatePost()` 在写入前执行**序列化自检**：用 `stringifyPost` 生成文本后立刻 `parsePostText` 回读，与期望数据经 `normalizeForCompare()`（日期字符串与 `Date` 统一为时间戳、对象键排序、去除字符串尾部空白）比较；不一致则返回 500 `yamlSelfCheckFailed` 并附带 `expected` / `actual`，**不写入文件**。
 
@@ -242,7 +243,8 @@ Electron 主进程还会在 `app.getPath("userData")` 下保存与面板数据�
 
 - 扩展名：列表与创建都允许传入带 `.md` / `.mdx` / `.markdown` 扩展名的 `fileName`，此时保留原扩展名；否则补集合默认 `.md`（注释明确说明固定页可使用 `.mdx` / `.markdown`）。
 - 文件名校验：`fileName` 中 `[\\/:*?"<>|]` 替换为 `-`；通过 `resolveInside(dir, finalName)` 限制在集合目录内，不支持子目录；同名文件存在返回 400。
-- 字段规范化 `normalizeData()`：`published` 与 `date` 通过 `fromDateTimeInput(value, offset)` 规范化（空值删除该字段）；其余键直接覆盖旧值；所有 `required` 字段若为 `undefined` 或空串则返回 400。
+- 字段规范化 `normalizeData()`：`dynamic` 的 `published` 通过 `toPlainDateTime(value, offset)` 输出 `YYYY-MM-DD HH:mm:ss`；其余集合的 `published` 与 `date` 通过 `fromDateTimeInput(value, offset)` 规范化（空值删除该字段）；其余键直接覆盖旧值；所有 `required` 字段若为 `undefined` 或空串则返回 400。
+- 集合读取 `parseCollectionText()`：对 `dynamic` 会识别原始未加引号的 `published: YYYY-MM-DD HH:mm:ss`（防止 gray-matter 将其按 UTC `Date` 解析导致回显偏移 8 小时），保留原始本地时间字符串返回前端。
 - `changelog.type` 若填写，只允许 `feature`、`improvement`、`fix`、`removal` 四个值，否则 400。
 - 创建用 `stringifyPost(data, content, { timezoneOffset })`；更新保留未传的正文（`content === undefined` 时用原正文），并用 `existingKeys` 维持自定义字段顺序；更新后做一次 `parsePostText(text)` 语法校验，但不写入历史、不做 YAML 自检，也不写入配置备份。
 - 删除 `deleteCollectionItem()` 直接 `fsp.rm`，**不进入回收站、不写历史**。

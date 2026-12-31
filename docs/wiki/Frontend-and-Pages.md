@@ -296,7 +296,7 @@ export const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 - **API**：`GET /collections/<type>`、`POST /collections/<type>`、`PUT /collections/<type>`、`DELETE /collections/<type>?path=`、`POST /open-folder { path: "src/content/<type>" }`。
 - **UI**：顶部 `tabs` 在 `dynamic/changelog/spec` 间切换（标签与描述文案由 `META` getter 动态取 i18n）；工具栏含当前类型描述、「打开目录」、「新建」；表格列：标题+短路径、附加字段徽章（排除 `published`/`date`，最多 4 个且值截断 18 字符）、时间（`published || date || mtime`）、操作（编辑、删除确认）。
 - **编辑弹窗**（`modal({ wide: true })`）：
-  - `dynamic`：发布时间（`datetime-local`，必填）、`location`、`pinned` 复选框；
+  - `dynamic`：发布时间（`datetime-local`，必填，保存为 `YYYY-MM-DD HH:mm:ss`，如 `published: 2026-08-18 00:22:15`）、`location`、`pinned` 复选框；
   - `changelog`：`version`（必填）、`date`（必填）、`type` 下拉（`feature/improvement/fix/removal`，必填）、`time`（原生 `<input type="time" step="60">`，输出 `HH:MM` 字符串）、`description`（必填）；若旧数据 `time` 不是 `HH:MM`（例如被旧版 YAML 解析成数字 `750`），输入框留空并显示 `collections.legacyTimeHint` 提示；未重新选择时间时保存会保留原值，重新选择后替换为新的 `HH:MM` 字符串；
   - `spec`：仅 Markdown 正文，保存时把内容放入 `data.content`；
   - 新建时额外提供文件名输入；正文为多行 `textarea.mono`；新建 `POST /collections/<type> { data, content, fileName }`，编辑 `PUT /collections/<type> { relPath, data, content }`，失败 toast 并保持弹窗打开。
